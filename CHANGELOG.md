@@ -1,3 +1,10 @@
+# [2.17.0](https://github.com/Sawtaytoes/image-viewer/compare/v2.16.0...v2.17.0) (2026-11-29)
+
+
+### Features
+
+* update the app itself from new GitHub releases on Windows ([#61](https://github.com/Sawtaytoes/image-viewer/issues/61)) ([1790ff5](https://github.com/Sawtaytoes/image-viewer/commit/1790ff515de2a40f106e883e7d333239e9ccc8b5))
+
 # [2.16.0](https://github.com/Sawtaytoes/image-viewer/compare/v2.15.2...v2.16.0) (2026-11-15)
 
 
