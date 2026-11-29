@@ -45,17 +45,20 @@ xattr -dr com.apple.quarantine /Applications/ImageViewer.app
 ## Updates
 
 **Windows, installed with `Setup.exe`: Image Viewer updates itself.** A minute after it
-starts (ten minutes after the first start following an install), and every four hours while
-it stays open, it reads the list of releases from GitHub. When the newest release is newer,
+starts, and every four hours while it stays open, it reads the list of releases from
+GitHub. The start that `Setup.exe` makes right after an install waits ten minutes
+instead, while the install finishes. When the newest release is newer,
 Image Viewer downloads that release's `RELEASES` file and full package, checks the package's
 size and SHA-1, and hands it to Windows' built-in Squirrel updater from a local folder.
 Squirrel installs it in the background. The new version starts the next time you open
 Image Viewer; nothing restarts while you are looking at pictures. Once an update is
 installed, Image Viewer stops checking until it restarts.
 
-The release list is up to three anonymous requests to `api.github.com`, and the download is
-two plain requests to the release on `github.com`. None carries an account, a cookie, an
-identifier, or the installed version, and Squirrel itself sends nothing. No other service
+The release list is up to three anonymous requests to `api.github.com`. The download is two
+plain requests to the new release on `github.com`, for its `RELEASES` file and its package;
+if that release's files are broken, Image Viewer tries the next-newest release the same
+way. None of these requests carries an account, a cookie, an identifier, or the installed
+version, and Squirrel itself makes no request. No other service
 is involved. When several Image Viewer windows run, only one of them downloads.
 
 **Everywhere else, updates are manual:** the Windows ZIP, Linux (install the newer `.deb` or

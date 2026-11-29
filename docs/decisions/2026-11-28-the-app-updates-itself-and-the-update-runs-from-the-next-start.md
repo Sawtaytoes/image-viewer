@@ -14,7 +14,7 @@
    `@charcuterie/server/electron`
    ([Charcuterie decision](https://github.com/Sawtaytoes/charcuterie/blob/master/docs/decisions/2026-11-28-desktop-apps-update-themselves-through-the-shared-electron-subpath.md)).
    CastKit's desktop app uses the same module. It checks a minute after start (ten
-   minutes after the first start following an install) and every four hours. It reads
+   minutes after the start `Setup.exe` makes right after an install) and every four hours. It reads
    the release list with up to three anonymous GitHub API requests, downloads the newest
    release's `RELEASES` file and full package itself, checks the package's hash, and
    hands it to Electron's built-in Squirrel updater from a local folder. Squirrel sends
