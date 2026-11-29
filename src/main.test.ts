@@ -58,6 +58,8 @@ vi.mock("electron", () => ({
     // No window opens in these tests.
     whenReady: () => new Promise(() => {}),
   },
+  // `startSelfUpdate` runs after `whenReady`, which never resolves here.
+  autoUpdater: {},
   BrowserWindow: {
     fromWebContents: () => null,
     getAllWindows: () => electron.windows,
