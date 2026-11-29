@@ -1,11 +1,16 @@
 name: Self-update check
 
-# Proves that an installed Windows copy updates itself: a clean Windows
-# runner installs the OLDER release with its Setup.exe, starts it, and
-# waits until Squirrel has installed the NEWER release beside it
+# Proves that an installed Windows copy updates itself. A clean Windows
+# runner installs the OLDER release with its Setup.exe and starts it. The
+# check then waits until Squirrel has installed the NEWER release beside it
 # (`app-<to>\ImageViewer.exe` exists and Squirrel's `packages\RELEASES` lists the
-# package). Run it by hand after publishing a release, naming the release
-# before it as `fromVersion`. Both releases must contain the updater.
+# package). Last, it starts the app through Squirrel's launcher and checks
+# that the newer version is the one that runs.
+#
+# Run it by hand after publishing a release. Name that release as
+# `toVersion`; it must be the newest published release, because the
+# updater always picks the newest. Name an older release as `fromVersion`.
+# Both releases must contain the updater.
 #
 # It is manual because it needs two published releases and installs real
 # software; nothing else depends on it.
@@ -14,69 +19,125 @@ on:
   workflow_dispatch:
     inputs:
       fromVersion:
-        description: "Installed version that should update itself, for example 0.5.0"
+        description: "Installed version that should update itself, for example 2.17.0"
         required: true
       toVersion:
-        description: "Version it should update to, for example 0.5.1"
+        description: "Newest published version, which it should update to, for example 2.17.1"
         required: true
 
 jobs:
   windows:
     if: ${{ github.server_url == 'https://github.com' }}
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       FROM_VERSION: ${{ inputs.fromVersion }}
       TO_VERSION: ${{ inputs.toVersion }}
       GH_TOKEN: ${{ github.token }}
+      INSTALL_ROOT_NAME: image_viewer
+      EXE_NAME: ImageViewer
     steps:
-      - name: Install the older release
+      - name: Check the versions
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           foreach ($version in $env:FROM_VERSION, $env:TO_VERSION) {
             if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "'$version' is not a version." }
           }
+          if ([version]$env:TO_VERSION -le [version]$env:FROM_VERSION) {
+            throw "toVersion $env:TO_VERSION must be newer than fromVersion $env:FROM_VERSION."
+          }
+
+      - name: Install the older release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
           gh release download "v$env:FROM_VERSION" --repo "$env:GITHUB_REPOSITORY" --pattern "*Setup.exe" --dir setup
           $setup = Get-ChildItem setup -Filter "*Setup.exe" | Select-Object -First 1
-          Start-Process -FilePath $setup.FullName -ArgumentList "--silent" -Wait
-          # Setup.exe starts the app with --squirrel-firstrun, whose first
-          # check waits ten minutes. Stop it; the next start checks after one.
-          Start-Sleep -Seconds 20
-          Get-Process "ImageViewer" -ErrorAction SilentlyContinue | Stop-Process -Force
-          $root = Join-Path $env:LOCALAPPDATA "image_viewer"
-          if (-not (Test-Path (Join-Path $root "app-$env:FROM_VERSION\ImageViewer.exe"))) {
+          $install = Start-Process -FilePath $setup.FullName -ArgumentList "--silent" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Setup.exe exited with $($install.ExitCode)." }
+          # A silent install does not start the app. Stop one anyway, so
+          # only the copy started below runs.
+          Get-Process $env:EXE_NAME -ErrorAction SilentlyContinue | Stop-Process -Force
+          $root = Join-Path $env:LOCALAPPDATA $env:INSTALL_ROOT_NAME
+          if (-not (Test-Path (Join-Path $root "app-$env:FROM_VERSION\$env:EXE_NAME.exe"))) {
             Get-ChildItem $root -Recurse -Depth 1 | Select-Object FullName
             throw "Setup.exe did not install $env:FROM_VERSION."
+          }
+          # The newer version must not be there yet, or the check below
+          # would pass without an update.
+          $package = "$env:INSTALL_ROOT_NAME-$env:TO_VERSION-full.nupkg"
+          $index = Join-Path $root "packages\RELEASES"
+          if ((Test-Path (Join-Path $root "app-$env:TO_VERSION")) -or ((Test-Path $index) -and (Select-String -Path $index -SimpleMatch $package -Quiet))) {
+            throw "$env:TO_VERSION is already installed before the update."
           }
 
       - name: Start the older version
         shell: pwsh
         run: |
-          $root = Join-Path $env:LOCALAPPDATA "image_viewer"
-          # Started from its own folder, not the stub, so its log is kept.
-          Start-Process -FilePath (Join-Path $root "app-$env:FROM_VERSION\ImageViewer.exe") `
+          $root = Join-Path $env:LOCALAPPDATA $env:INSTALL_ROOT_NAME
+          # Started from its own folder, not the launcher, so its log is kept.
+          $app = Start-Process -FilePath (Join-Path $root "app-$env:FROM_VERSION\$env:EXE_NAME.exe") `
             -RedirectStandardOutput "$env:RUNNER_TEMP\app.out.log" `
-            -RedirectStandardError "$env:RUNNER_TEMP\app.err.log"
+            -RedirectStandardError "$env:RUNNER_TEMP\app.err.log" -PassThru
+          Set-Content -Path "$env:RUNNER_TEMP\app.pid" -Value $app.Id
 
       - name: Wait for the newer version to be installed
         shell: pwsh
         run: |
-          $root = Join-Path $env:LOCALAPPDATA "image_viewer"
-          $package = "image_viewer-$env:TO_VERSION-full.nupkg"
+          $root = Join-Path $env:LOCALAPPDATA $env:INSTALL_ROOT_NAME
+          $package = "$env:INSTALL_ROOT_NAME-$env:TO_VERSION-full.nupkg"
+          $index = Join-Path $root "packages\RELEASES"
+          $appId = [int](Get-Content "$env:RUNNER_TEMP\app.pid")
           $deadline = (Get-Date).AddMinutes(20)
           while ((Get-Date) -lt $deadline) {
-            $isExtracted = Test-Path (Join-Path $root "app-$env:TO_VERSION\ImageViewer.exe")
-            $index = Join-Path $root "packages\RELEASES"
+            $isExtracted = Test-Path (Join-Path $root "app-$env:TO_VERSION\$env:EXE_NAME.exe")
             $isRecorded = (Test-Path $index) -and (Select-String -Path $index -SimpleMatch $package -Quiet)
             if ($isExtracted -and $isRecorded) {
               "Installed ${env:TO_VERSION} beside ${env:FROM_VERSION}."
               Get-ChildItem $root -Directory -Filter "app-*" | Select-Object Name
               exit 0
             }
+            if ($null -eq (Get-Process -Id $appId -ErrorAction SilentlyContinue)) {
+              Write-Error "$env:FROM_VERSION quit before it installed $env:TO_VERSION."
+              exit 1
+            }
             Start-Sleep -Seconds 15
           }
           Write-Error "$env:FROM_VERSION did not install $env:TO_VERSION within 20 minutes."
+          exit 1
+
+      - name: Start the app again and check that the newer version runs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $root = Join-Path $env:LOCALAPPDATA $env:INSTALL_ROOT_NAME
+          $appId = [int](Get-Content "$env:RUNNER_TEMP\app.pid")
+          # Squirrel runs the new version's install hooks after it records
+          # the package; give them time, then close the older copy, if it
+          # did not restart itself.
+          Start-Sleep -Seconds 60
+          Stop-Process -Id $appId -ErrorAction SilentlyContinue
+          Get-Process $env:EXE_NAME -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 5
+          # The launcher in the install folder starts the newest version,
+          # as the Start menu shortcut does.
+          Start-Process -FilePath (Join-Path $root "$env:EXE_NAME.exe")
+          $expected = Join-Path $root "app-$env:TO_VERSION\"
+          $deadline = (Get-Date).AddMinutes(2)
+          while ((Get-Date) -lt $deadline) {
+            $running = Get-Process $env:EXE_NAME -ErrorAction SilentlyContinue |
+              Where-Object { $_.Path -and $_.Path.StartsWith($expected, [StringComparison]::OrdinalIgnoreCase) }
+            if ($running) {
+              "The launcher started $env:TO_VERSION from $expected."
+              Get-Process $env:EXE_NAME | Select-Object Id, Path
+              Get-Process $env:EXE_NAME | Stop-Process -Force
+              exit 0
+            }
+            Start-Sleep -Seconds 5
+          }
+          Get-Process $env:EXE_NAME -ErrorAction SilentlyContinue | Select-Object Id, Path
+          Write-Error "The launcher did not start $env:TO_VERSION."
           exit 1
 
       - name: Show the app's update log

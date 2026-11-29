@@ -45,21 +45,24 @@ xattr -dr com.apple.quarantine /Applications/ImageViewer.app
 ## Updates
 
 **Windows, installed with `Setup.exe`: Image Viewer updates itself.** A minute after it
-starts, and every four hours while it stays open, it asks GitHub for the newest release.
-When that release is newer, Windows' built-in Squirrel updater downloads and installs it in
-the background. The new version starts the next time you open Image Viewer; nothing
-restarts while you are looking at pictures.
+starts (ten minutes after the first start following an install), and every four hours while
+it stays open, it reads the list of releases from GitHub. When the newest release is newer,
+Image Viewer downloads that release's `RELEASES` file and full package, checks the package's
+size and SHA-1, and hands it to Windows' built-in Squirrel updater from a local folder.
+Squirrel installs it in the background. The new version starts the next time you open
+Image Viewer; nothing restarts while you are looking at pictures. Once an update is
+installed, Image Viewer stops checking until it restarts.
 
-The check is one request to `api.github.com` with no account, cookie, or identifier. When
-there is an update, the download comes from the release on `github.com`, and Squirrel adds
-the app's package name, its current version, and the processor type to that request.
-Nothing else is sent, and no other service is involved.
+The release list is up to three anonymous requests to `api.github.com`, and the download is
+two plain requests to the release on `github.com`. None carries an account, a cookie, an
+identifier, or the installed version, and Squirrel itself sends nothing. No other service
+is involved. When several Image Viewer windows run, only one of them downloads.
 
 **Everywhere else, updates are manual:** the Windows ZIP, Linux (install the newer `.deb` or
 `.rpm`), and macOS (replace the app). macOS installs an update only into an app signed with
 an Apple Developer ID, which Image Viewer is not; Electron has no updater on Linux; and
 Squirrel can update only a copy its `Setup.exe` installed. A copy older than the first
-release with the updater (2.17.0) needs that release's `Setup.exe` run once by hand.
+release with the updater (2.17.0) needs a `Setup.exe` from 2.17.0 or later run once by hand.
 
 ## Choose the start directory
 

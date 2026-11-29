@@ -13,9 +13,13 @@
    releases.** It uses the fleet's shared module, `startSelfUpdate` from
    `@charcuterie/server/electron`
    ([Charcuterie decision](https://github.com/Sawtaytoes/charcuterie/blob/master/docs/decisions/2026-11-28-desktop-apps-update-themselves-through-the-shared-electron-subpath.md)).
-   CastKit's desktop app uses the same module. It checks a minute after start and every
-   four hours, with one anonymous GitHub API request, and hands a newer release to
-   Electron's built-in Squirrel updater, which downloads and installs it.
+   CastKit's desktop app uses the same module. It checks a minute after start (ten
+   minutes after the first start following an install) and every four hours. It reads
+   the release list with up to three anonymous GitHub API requests, downloads the newest
+   release's `RELEASES` file and full package itself, checks the package's hash, and
+   hands it to Electron's built-in Squirrel updater from a local folder. Squirrel sends
+   no request of its own, so no package name, version, or processor type leaves the
+   computer.
 2. **The new version runs from the next start.** Image Viewer never restarts itself
    for an update.
 3. **macOS, Linux, and the Windows ZIP stay manual.** The module fetches nothing there.
@@ -52,5 +56,8 @@ up for it, so the only new code is the release check.
 ## Evidence
 
 - Owner request, 2026-11-28.
-- The end-to-end check, an installed older build updating to a newer release, is
-  recorded on the pull request that added this.
+- `gh release view v2.16.0` lists `RELEASES` and `image_viewer-2.16.0-full.nupkg`, and
+  that `RELEASES` names that package.
+- The end-to-end check, `.github/workflows/self-update-check.yml` run on a Windows
+  runner from 2.17.0 to the next release, is pending until both releases exist. Its run
+  is linked on the pull request that added this.
