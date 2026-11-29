@@ -32,6 +32,7 @@
   },
   "dependencies": {
     "@charcuterie/logic": "^2.4.0",
+    "@charcuterie/server": "^0.10.0",
     "@charcuterie/tokens": "^1.10.2",
     "@charcuterie/ui": "^4.10.1",
     "electron-squirrel-startup": "^1.0.1",

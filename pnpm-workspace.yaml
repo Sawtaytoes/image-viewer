@@ -8,6 +8,12 @@ verifyDepsBeforeRun: false
 enablePrePostScripts: false
 # Match the previously explicit Yarn enableScripts: true lifecycle policy.
 dangerouslyAllowAllBuilds: true
+# The app imports only `@charcuterie/server/electron`, which uses neither
+# Hono package; the package's HTTP entry points are what need them.
+peerDependencyRules:
+  ignoreMissing:
+    - hono
+    - "@hono/node-server"
 overrides:
   "braces": "3.0.3"
   "http-cache-semantics@^4.1.1": "4.3.0"

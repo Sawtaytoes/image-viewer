@@ -1,8 +1,10 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { startSelfUpdate } from "@charcuterie/server/electron"
 import {
   app,
+  autoUpdater,
   BrowserWindow,
   type Event,
   ipcMain,
@@ -1160,6 +1162,19 @@ app.whenReady().then(() => {
     filePath: isFakeFileSystem
       ? undefined
       : getLaunchFilePath(),
+  })
+
+  // A Windows install made by Setup.exe downloads each new `v*` GitHub
+  // release and runs it from the next start. Elsewhere this fetches nothing;
+  // see docs/decisions/2026-11-28-the-app-updates-itself-and-the-update-runs-from-the-next-start.md.
+  startSelfUpdate({
+    app,
+    autoUpdater,
+    owner: "Sawtaytoes",
+    repo: "image-viewer",
+    // `MakerSquirrel`'s `name` in forge.config.ts.
+    squirrelPackageId: "image_viewer",
+    tagPrefix: "v",
   })
 })
 
