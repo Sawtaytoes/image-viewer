@@ -47,6 +47,15 @@ jobs:
           if ([version]$env:TO_VERSION -le [version]$env:FROM_VERSION) {
             throw "toVersion $env:TO_VERSION must be newer than fromVersion $env:FROM_VERSION."
           }
+          # The updater installs the newest release, so any other target
+          # would only time out.
+          $newest = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" | ConvertFrom-Json |
+            Where-Object { -not $_.draft -and -not $_.prerelease -and $_.tag_name -match '^v\d+\.\d+\.\d+$' -and ($_.assets.name -contains "RELEASES") } |
+            ForEach-Object { [version]($_.tag_name -replace '^v', '') } |
+            Sort-Object -Descending | Select-Object -First 1
+          if ($newest -ne [version]$env:TO_VERSION) {
+            throw "The newest release with an update feed is $newest, not $env:TO_VERSION."
+          }
 
       - name: Install the older release
         shell: pwsh
@@ -92,7 +101,13 @@ jobs:
           $deadline = (Get-Date).AddMinutes(20)
           while ((Get-Date) -lt $deadline) {
             $isExtracted = Test-Path (Join-Path $root "app-$env:TO_VERSION\$env:EXE_NAME.exe")
-            $isRecorded = (Test-Path $index) -and (Select-String -Path $index -SimpleMatch $package -Quiet)
+            # Squirrel replaces RELEASES while it updates, so a failed
+            # read means "not yet", not a failure.
+            try {
+              $isRecorded = Select-String -Path $index -SimpleMatch $package -Quiet -ErrorAction Stop
+            } catch {
+              $isRecorded = $false
+            }
             if ($isExtracted -and $isRecorded) {
               "Installed ${env:TO_VERSION} beside ${env:FROM_VERSION}."
               Get-ChildItem $root -Directory -Filter "app-*" | Select-Object Name
@@ -117,7 +132,12 @@ jobs:
           # the package; give them time, then close the older copy, if it
           # did not restart itself.
           Start-Sleep -Seconds 60
-          Stop-Process -Id $appId -ErrorAction SilentlyContinue
+          # Image Viewer never restarts itself for an update, so the older
+          # copy must still be running here.
+          if ($null -eq (Get-Process -Id $appId -ErrorAction SilentlyContinue)) {
+            throw "$env:FROM_VERSION quit after the update; Image Viewer must not restart itself."
+          }
+          Stop-Process -Id $appId
           Get-Process $env:EXE_NAME -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep -Seconds 5
           # The launcher in the install folder starts the newest version,
