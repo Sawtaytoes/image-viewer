@@ -1,3 +1,10 @@
+## [2.17.1](https://github.com/Sawtaytoes/image-viewer/compare/v2.17.0...v2.17.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* make the Windows self-update check retry a busy index and target only the newest release ([#62](https://github.com/Sawtaytoes/image-viewer/issues/62)) ([58ef2bb](https://github.com/Sawtaytoes/image-viewer/commit/58ef2bb5a929d759a43b36d7b564502886c5a89f)), closes [#61](https://github.com/Sawtaytoes/image-viewer/issues/61)
+
 # [2.17.0](https://github.com/Sawtaytoes/image-viewer/compare/v2.16.0...v2.17.0) (2026-11-29)
 
 
