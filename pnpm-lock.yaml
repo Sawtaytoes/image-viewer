@@ -225,6 +225,9 @@ importers:
       '@charcuterie/logic':
         specifier: ^2.4.0
         version: 2.4.0(react@19.2.7)
+      '@charcuterie/server':
+        specifier: ^0.10.0
+        version: 0.10.0
       '@charcuterie/tokens':
         specifier: ^1.10.2
         version: 1.10.2
@@ -582,6 +585,16 @@ packages:
     resolution: {integrity: sha512-Q+HjTRQviBqCPGuQXo0YyHKSdxv/hV76K7yVk+wTi6vdI6y+jLSCcs26FiY31spdYedKZQQlRWVYQHh1jWqG6w==}
     peerDependencies:
       '@playwright/test': '>=1.40'
+
+  '@charcuterie/server@0.10.0':
+    resolution: {integrity: sha512-UckfXXYhgz05ATiNHgM7JcyoFfY2Hv1bYBFGKzkUnypOndWTvkNUUwwkwt+5slpWH9kFKllO0uPA5R92nZ5oGA==}
+    peerDependencies:
+      '@hono/node-server': '>=1.13'
+      hono: '>=4'
+      mqtt: '>=5'
+    peerDependenciesMeta:
+      mqtt:
+        optional: true
 
   '@charcuterie/tokens@1.10.2':
     resolution: {integrity: sha512-7LiUYEfRm1XmWsAjX2BL5NMEjbkz+KExFYTW5WfnCJAJwsnqDjGhmhAP1ICzAo64/1Wn7VbQO8Xks4bb6/OmYA==}
@@ -4920,6 +4933,8 @@ snapshots:
       - '@vitest/browser-playwright'
       - playwright
       - vitest
+
+  '@charcuterie/server@0.10.0': {}
 
   '@charcuterie/tokens@1.10.2': {}
 

@@ -42,6 +42,28 @@ download quarantine once, then open it normally:
 xattr -dr com.apple.quarantine /Applications/ImageViewer.app
 ```
 
+## Updates
+
+**Windows, installed with `Setup.exe`: Image Viewer updates itself.** A minute after it
+starts (ten minutes after the first start following an install), and every four hours while
+it stays open, it reads the list of releases from GitHub. When the newest release is newer,
+Image Viewer downloads that release's `RELEASES` file and full package, checks the package's
+size and SHA-1, and hands it to Windows' built-in Squirrel updater from a local folder.
+Squirrel installs it in the background. The new version starts the next time you open
+Image Viewer; nothing restarts while you are looking at pictures. Once an update is
+installed, Image Viewer stops checking until it restarts.
+
+The release list is up to three anonymous requests to `api.github.com`, and the download is
+two plain requests to the release on `github.com`. None carries an account, a cookie, an
+identifier, or the installed version, and Squirrel itself sends nothing. No other service
+is involved. When several Image Viewer windows run, only one of them downloads.
+
+**Everywhere else, updates are manual:** the Windows ZIP, Linux (install the newer `.deb` or
+`.rpm`), and macOS (replace the app). macOS installs an update only into an app signed with
+an Apple Developer ID, which Image Viewer is not; Electron has no updater on Linux; and
+Squirrel can update only a copy its `Setup.exe` installed. A copy older than the first
+release with the updater (2.17.0) needs a `Setup.exe` from 2.17.0 or later run once by hand.
+
 ## Choose the start directory
 
 When no image or folder is supplied, Image Viewer opens the drive list: every drive letter on
