@@ -157,7 +157,7 @@ everything crossing `contextBridge` **plain/serializable** (map `Dirent`/`Stats`
   into main. See [`heic-decodes-in-a-utility-process`](docs/decisions/2026-11-13-heic-decodes-in-a-utility-process.md).
 - **Image bytes** are read off disk in preload via `window.api.readImageData(filePath)` (returns
   `{ data: ArrayBuffer, mimeType }`) and turned into a `Blob` in
-  ([`createFileDownloadObservable.js`](src/components/imageLoader/createFileDownloadObservable.js)).
+  ([`createFileDownloadObservable.ts`](src/components/imageLoader/createFileDownloadObservable.ts)).
   There is **no custom protocol** — the old `safe-file-protocol://` scheme (`protocol.handle` +
   `net.fetch` + XHR) was removed because it was fragile on Windows paths; see
   [`docs/workers/fix-image-loading.md`](docs/workers/fix-image-loading.md).
@@ -194,9 +194,8 @@ The short version:
   a pale toolbar), and `Listbox`'s `selectedValue` is a **mount-time seed**, so `OptionPicker`
   keys the listbox on the committed value or the checkmark goes stale the moment the value
   changes from outside. Enforced by `charcuterie/no-raw-select` and
-  `charcuterie/prefer-listbox-over-select` in `eslint.config.mjs`. Decisions:
-  [fleet](../agentic/docs/decisions/2026-08-20-listbox-is-the-picker-in-every-owned-app-and-native-select-is-a-hatch-we-have-never-needed.md),
-  [library](../charcuterie/docs/decisions/2026-08-10-listbox-and-combobox-are-the-default-and-select-is-demoted.md).
+  `charcuterie/prefer-listbox-over-select` in `eslint.config.mjs`. Decision:
+  [Listbox and Combobox are the default](https://github.com/Sawtaytoes/charcuterie/blob/master/docs/decisions/2026-08-10-listbox-and-combobox-are-the-default-and-select-is-demoted.md).
 - **Formatting/linting:** Biome is primary (`biome.json`); a minimal ESLint flat config
   (`eslint.config.mjs`) adds five rules Biome cannot express, all scoped to `.ts`/`.tsx`:
   `id-length` (min 2 — no `(e) =>`), the `is`/`has` boolean-name rule, `react/no-multi-comp`

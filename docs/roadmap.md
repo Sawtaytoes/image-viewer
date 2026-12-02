@@ -4,16 +4,12 @@ Phase 1 (the current modernization — see [upgrade-plan.md](upgrade-plan.md)) i
 refactor + tooling + tests + docs only**. Everything below is deferred and tracked here so nothing
 from the original `TASKS.md` or the kickoff conversation is lost.
 
-## ⛔ Blocking bug to fix first
+## Release / distribution
 
-- **Images don't load** after the upgrade (folder listing works, startup is faster). This blocks the
-  rest of manual verification. Full brief: [workers/fix-image-loading.md](workers/fix-image-loading.md);
-  summary in [known-issues.md](known-issues.md).
-
-## Release / distribution (future)
-
-- **CI release pipeline** → downloadable EXE on Gitea + GitHub Releases on a version tag. Brief:
-  [workers/release-pipeline.md](workers/release-pipeline.md). (Owner-requested as a future plan.)
+- ✅ **Done.** `.github/workflows/release.yml` runs semantic-release on each push to `master` and
+  publishes the Windows, Linux, and macOS builds to
+  [GitHub Releases](https://github.com/Sawtaytoes/image-viewer/releases). Original brief:
+  [workers/release-pipeline.md](workers/release-pipeline.md).
 
 ## Owner's headline goals (from the kickoff)
 
@@ -49,7 +45,8 @@ from the original `TASKS.md` or the kickoff conversation is lost.
 - Custom scrollbar overlay to stop shaky resize when the scrollbar appears/disappears.
 - Fix second-instance white-screen / multi-window-not-loading (most visible in the packaged exe).
 - Keyboard-state provider so each component can enable/disable keys based on screen state.
-- Load fonts locally instead of from Google Fonts (faster multi-instance startup). **Agreed direction, now locked** — self-host the fonts (docs/decisions/2026-06-30-self-host-fonts-locally.md).
+- ~~Load fonts locally instead of from Google Fonts~~ (✅ done in M6c;
+  [decision](decisions/2026-06-30-self-host-fonts-locally.md)).
 - Priority levels for image loading; focused window bumps its images' priority; off-screen images
   lowest priority; throttle very-low-priority downloads; keep images cached until a max size is hit.
 
@@ -74,7 +71,7 @@ from the original `TASKS.md` or the kickoff conversation is lost.
 - Editable URL via `history` (possibly React-Router-DOM).
 - Hover/click highlight on controls; fix stuck hover state.
 - `[Delete]` to delete with a key-driven confirmation modal (see Delete UX above).
-- Switch back to `<canvas>` rendering for higher quality. **Superseded** — `<img>` was deliberately chosen for performance; do not revert without the owner re-deciding (docs/decisions/2020-11-25-render-images-as-img-not-canvas.md).
+- Switch back to `<canvas>` rendering for higher quality. **Superseded** — `<img>` was deliberately chosen for performance; do not revert without the owner re-deciding ([decision](decisions/2020-11-25-render-images-as-img-not-canvas.md)).
 
 ### Future / maybe
 - Cache directory listings (parent + subdirs), SWR-style.
