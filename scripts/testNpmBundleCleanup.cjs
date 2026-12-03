@@ -111,3 +111,32 @@ test("rejects a package outside the project's npm directory", () =>
       cleanupPinnedNpmDirectories(root, otherManifest),
     )
   }))
+
+test("finishes the pinned deletion patch when pnpm restores bundled files", () =>
+  fixture(({ root, manifest, vendor }) => {
+    const bundled = path.join(
+      vendor,
+      "http-cache-semantics",
+    )
+    fs.mkdirSync(bundled)
+    fs.writeFileSync(
+      path.join(bundled, "package.json"),
+      "{}",
+    )
+    fs.writeFileSync(
+      path.join(bundled, "index.js"),
+      "stale bundled code",
+    )
+    const unrelated = path.join(vendor, "unrelated.txt")
+    fs.writeFileSync(unrelated, "keep")
+    assert.equal(
+      cleanupPinnedNpmDirectories(root, manifest),
+      1,
+    )
+    assert.equal(fs.existsSync(bundled), false)
+    assert.equal(fs.readFileSync(unrelated, "utf8"), "keep")
+    assert.equal(
+      cleanupPinnedNpmDirectories(root, manifest),
+      0,
+    )
+  }))

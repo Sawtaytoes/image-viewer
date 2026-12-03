@@ -24,7 +24,7 @@
     "lint:eslint": "eslint . --max-warnings 0",
     "lint:eslint-format": "eslint . --fix --max-warnings 0",
     "lint": "pnpm lint:biome-format && pnpm lint:eslint-format",
-    "check:dependency-patches": "node --test scripts/testNpmBundleCleanup.cjs && node scripts/checkDependencyPatches.cjs",
+    "check:dependency-patches": "node --test scripts/testNpmBundleCleanup.cjs scripts/testArchiveCompatibility.cjs && node scripts/checkDependencyPatches.cjs",
     "postinstall": "node scripts/cleanupNpmBundleDirs.cjs"
   },
   "engines": {
@@ -39,7 +39,7 @@
     "heic-convert": "^2.1.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router": "^8.3.0",
+    "react-router": "^8.5.1",
     "rxjs": "^7.8.2",
     "string-natural-compare": "^3.0.1"
   },
@@ -74,7 +74,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.0.2",
-    "electron": "^42.3.1",
+    "electron": "^42.11.16",
     "eslint": "^10.3.0",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
@@ -84,8 +84,8 @@
     "tailwindcss": "^4.3.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.60.1",
-    "vite": "^8.0.0",
-    "vitest": "^4.1.8"
+    "vite": "^8.1.6",
+    "vitest": "^4.1.12"
   },
   "packageManager": "pnpm@12.9.1"
 }
