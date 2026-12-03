@@ -1,3 +1,10 @@
+## [2.17.2](https://github.com/Sawtaytoes/image-viewer/compare/v2.17.1...v2.17.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **deps:** patch security advisories and preserve archive compatibility ([#65](https://github.com/Sawtaytoes/image-viewer/issues/65)) ([dbf4079](https://github.com/Sawtaytoes/image-viewer/commit/dbf40793ded50855f0967345d4674e7849ca66ad))
+
 ## [2.17.1](https://github.com/Sawtaytoes/image-viewer/compare/v2.17.0...v2.17.1) (2026-11-29)
 
 
