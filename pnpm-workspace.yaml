@@ -18,9 +18,12 @@ overrides:
   "cross-spawn@>=7.0.0 <7.1.0": ^7.1.0
   "zod@>=4.0.0 <4.6.6": ^4.6.6
   "ip-address@<10.7.4": ^10.7.4
-  # npm, pacote, and node-gyp still require tar 7's Node stream API.
-  # tar 8 is incompatible; its remaining advisories require upstream migration.
-  "tar@>=7.0.0 <7.5.24": 7.5.24
+  # These callers carry reviewed tar 8 API migrations below.
+  "npm@11.16.0>tar": 8.1.0
+  "pacote@21.5.1>tar": 8.1.0
+  "libnpmdiff@8.1.9>tar": 8.1.0
+  "node-gyp@12.3.0>tar": 8.1.0
+  "node-gyp@12.4.0>tar": 8.1.0
   "glob@>=13.0.5 <14.0.6": ^14.0.6
   "minimatch@>=7.0.0 <11.0.8": ^11.0.8
   "undici@>=4.0.0 <6.29.1": ^6.29.1
@@ -37,3 +40,7 @@ patchedDependencies:
   "electron-installer-redhat@3.4.0": "patches/electron-installer-redhat@3.4.0.patch"
   "http-cache-semantics@4.3.0": "patches/http-cache-semantics-npm-4.3.0-ee45f76976.patch"
   "npm@11.16.0": "patches/npm-11.16.0-unbundle.patch"
+  "pacote@21.5.1": "patches/pacote@21.5.1.patch"
+  "libnpmdiff@8.1.9": "patches/libnpmdiff@8.1.9.patch"
+  "node-gyp@12.3.0": "patches/node-gyp@12.3.0.patch"
+  "node-gyp@12.4.0": "patches/node-gyp@12.4.0.patch"
