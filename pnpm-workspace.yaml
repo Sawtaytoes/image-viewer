@@ -15,6 +15,18 @@ peerDependencyRules:
     - hono
     - "@hono/node-server"
 overrides:
+  "cross-spawn@>=7.0.0 <7.1.0": ^7.1.0
+  "zod@>=4.0.0 <4.6.6": ^4.6.6
+  "ip-address@<10.7.4": ^10.7.4
+  # npm, pacote, and node-gyp still require tar 7's Node stream API.
+  # tar 8 is incompatible; its remaining advisories require upstream migration.
+  "tar@>=7.0.0 <7.5.24": 7.5.24
+  "glob@>=13.0.5 <14.0.6": ^14.0.6
+  "minimatch@>=7.0.0 <11.0.8": ^11.0.8
+  "undici@>=4.0.0 <6.29.1": ^6.29.1
+  "undici@>=7.0.0 <7.30.1": ^7.30.1
+  "handlebars@<4.7.10": ^4.7.10
+  "source-map-js@<1.2.2": ^1.2.2
   "braces": "3.0.3"
   "http-cache-semantics@^4.1.1": "4.3.0"
 patchedDependencies:
