@@ -1,0 +1,95 @@
+diff --git a/lib/dir.js b/lib/dir.js
+--- a/lib/dir.js
++++ b/lib/dir.js
+@@ -1,3 +1,4 @@
++const { Readable } = require('node:stream')
+ const { resolve } = require('node:path')
+ const packlist = require('npm-packlist')
+ const runScript = require('@npmcli/run-script')
+@@ -78,7 +79,7 @@
+         }
+         return packlist(this.tree, { path: this.resolved, prefix, workspaces })
+       })
+-      .then(files => tar.c(tarCreateOptions(this.package), files)
++      .then(files => Readable.fromWeb(tar.c(tarCreateOptions(this.package), files))
+         .on('error', er => stream.emit('error', er)).pipe(stream))
+       .catch(er => stream.emit('error', er))
+     return stream
+diff --git a/lib/fetcher.js b/lib/fetcher.js
+--- a/lib/fetcher.js
++++ b/lib/fetcher.js
+@@ -1,3 +1,4 @@
++const { pipeline } = require('node:stream/promises')
+ // This is the base class that the other fetcher types in lib
+ // all descend from.
+ // It handles the unpacking and retry logic that is shared among
+@@ -381,28 +382,30 @@
+     return this.#toFile(dest)
+   }
+
+-  #extract (dest, tarball) {
+-    const extractor = tar.x(this.#tarxOptions({ cwd: dest }))
+-    const p = new Promise((resolve, reject) => {
+-      extractor.on('end', () => {
+-        resolve({
+-          resolved: this.resolved,
+-          integrity: this.integrity && String(this.integrity),
+-          from: this.from,
+-        })
++  async #extract (dest, tarball) {
++    try {
++      await pipeline(tarball, async (source) => {
++        // tar stops at its end marker. Consume the complete source so
++        // integrity verification and cache writes finish before resolving.
++        const iterator = source[Symbol.asyncIterator]()
++        const input = {
++          [Symbol.asyncIterator]: () => ({ next: () => iterator.next() })
++        }
++        await tar.x({ ...this.#tarxOptions({ cwd: dest }), input })
++        while (!(await iterator.next()).done) {
++          // Drain bytes following the archive's end marker.
++        }
+       })
+-
+-      extractor.on('error', er => {
+-        log.warn('tar', er.message)
+-        log.silly('tar', er)
+-        reject(er)
+-      })
+-
+-      tarball.on('error', er => reject(er))
+-    })
+-
+-    tarball.pipe(extractor)
+-    return p
++      return {
++        resolved: this.resolved,
++        integrity: this.integrity && String(this.integrity),
++        from: this.from,
++      }
++    } catch (er) {
++      log.warn('tar', er.message)
++      log.silly('tar', er)
++      throw er
++    }
+   }
+
+   // always ensure that entries are at least as permissive as our configured
+diff --git a/lib/util/tar-create-options.js b/lib/util/tar-create-options.js
+--- a/lib/util/tar-create-options.js
++++ b/lib/util/tar-create-options.js
+@@ -16,11 +16,10 @@
+   // Note that npm-packlist is already filtering out
+   // anything that is not a regular file, ignored by
+   // .npmignore or package.json "files", etc.
+-  filter: (path, stat) => {
+-    if (isPackageBin(manifest, path)) {
+-      stat.mode |= 0o111
++  onWriteEntry: (entry) => {
++    if (isPackageBin(manifest, `package/${entry.path}`)) {
++      entry.mode |= 0o111
+     }
+-    return true
+   },
+
+   // Provide a specific date in the 1980s for the benefit of zip,

@@ -1,0 +1,97 @@
+diff --git a/lib/untar.js b/lib/untar.js
+--- a/lib/untar.js
++++ b/lib/untar.js
+@@ -7,8 +7,10 @@
+
+ // files and refs are mutating params
+ // filterFiles, item, prefix and opts are read-only options
+-const untar = ({ files, refs }, { filterFiles, item, prefix }) => {
+-  tar.list({
++const untar = async ({ files, refs }, { filterFiles, item, prefix }) => {
++  await tar.list({
++    input: item,
++    strict: true,
+     filter: (path, entry) => {
+       const fileMatch = () =>
+         (!filterFiles.length ||
+@@ -27,37 +28,26 @@
+           normalizeMatch(path).startsWith(normalizeMatch(f)) ||
+           normalizeMatch(path).startsWith(`package/${normalizeMatch(f)}`))
+
+-      if (
+-        entry.type === 'File' &&
+-        (fileMatch() || folderMatch())
+-      ) {
+-        const key = path.replace(/^[^/]+\/?/, '')
+-        files.add(key)
+-
+-        // should skip reading file when using --name-only option
+-        let content
+-        try {
+-          content = entry.concat()
+-        } catch (e) {
+-          /* istanbul ignore next */
+-          throw Object.assign(
+-            new Error('failed to read files'),
+-            { code: 'EDIFFUNTAR' }
+-          )
+-        }
+-
+-        refs.set(`${prefix}${key}`, {
+-          content,
+-          mode: `100${entry.mode.toString(8)}`,
+-        })
+-        return true
++      return entry.type === 'File' && (fileMatch() || folderMatch())
++    },
++    onentry: async (entry) => {
++      const key = entry.path.replace(/^[^/]+\/?/, '')
++      files.add(key)
++      let content
++      try {
++        content = Buffer.from(await entry.bytes())
++      } catch (e) {
++        throw Object.assign(
++          new Error('failed to read files'),
++          { code: 'EDIFFUNTAR' }
++        )
+       }
++      refs.set(`${prefix}${key}`, {
++        content,
++        mode: `100${entry.mode.toString(8)}`,
++      })
+     },
+   })
+-    .on('error', /* istanbul ignore next */ e => {
+-      throw e
+-    })
+-    .end(item)
+ }
+
+ const readTarballs = async (tarballs, opts = {}) => {
+@@ -68,7 +58,7 @@
+   const filterFiles = opts.diffFiles || []
+
+   for (const i of arr) {
+-    untar({
++    await untar({
+       files,
+       refs,
+     }, {
+diff --git a/lib/tarball.js b/lib/tarball.js
+--- a/lib/tarball.js
++++ b/lib/tarball.js
+@@ -1,3 +1,4 @@
++const { buffer } = require('node:stream/consumers')
+ const { relative } = require('node:path')
+
+ const Arborist = require('@npmcli/arborist')
+@@ -15,7 +16,7 @@
+       files.map(file => relative(manifest._resolved, file))
+     )
+     .then(files =>
+-      tar.c(tarCreateOptions(manifest), files).concat()
++      buffer(tar.c(tarCreateOptions(manifest), files))
+     )
+
+ const tarball = (manifest, opts) => {
