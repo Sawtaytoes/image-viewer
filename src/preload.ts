@@ -121,22 +121,31 @@ const statPath = (targetPath: string): PathStat => {
   }
 }
 
-// Shared process-wide concurrency gate for directory `stat` calls. Capping
-// concurrent `fs.promises.stat` calls to 2 across ALL overlapping
-// `readDirectory` calls leaves at least 2 of Node's default 4 libuv threads
-// free, and yielding while `activeImageReadCount > 0` prioritizes image viewing
-// and "next" clicks over background directory statting.
-const maxConcurrentDirectoryStats = 2
+// Shared process-wide concurrency gate for directory `stat` calls.
+// Node's default libuv threadpool has 4 workers and the image loader runs up to
+// 2 downloads at once (`processQueueEpic.ts`). Capping aggregate `stat` calls
+// across ALL overlapping `readDirectory` calls to 1 while disk image reads are
+// active leaves 3 libuv workers for image reads (preventing "next" stalls)
+// while still guaranteeing bounded forward progress so sustained thumbnail
+// downloads can never starve directory listings or live-folder reconciliation.
+// When no disk image read is active, directory stats scale up to 2.
+const maxConcurrentDirectoryStatsIdle = 2
+const maxConcurrentDirectoryStatsDuringImageRead = 1
 
 let activeImageReadCount = 0
 let activeDirectoryStatCount = 0
 const directoryStatWaiters: (() => void)[] = []
 
+const getDirectoryStatConcurrencyLimit = (): number =>
+  activeImageReadCount > 0
+    ? maxConcurrentDirectoryStatsDuringImageRead
+    : maxConcurrentDirectoryStatsIdle
+
 const drainDirectoryStatQueue = () => {
+  const limit = getDirectoryStatConcurrencyLimit()
+
   while (
-    activeImageReadCount === 0 &&
-    activeDirectoryStatCount <
-      maxConcurrentDirectoryStats &&
+    activeDirectoryStatCount < limit &&
     directoryStatWaiters.length > 0
   ) {
     activeDirectoryStatCount += 1
@@ -146,8 +155,8 @@ const drainDirectoryStatQueue = () => {
 
 const acquireDirectoryStatSlot = (): Promise<void> => {
   if (
-    activeImageReadCount === 0 &&
-    activeDirectoryStatCount < maxConcurrentDirectoryStats
+    activeDirectoryStatCount <
+    getDirectoryStatConcurrencyLimit()
   ) {
     activeDirectoryStatCount += 1
 
@@ -177,9 +186,7 @@ const endImageRead = () => {
     activeImageReadCount - 1,
   )
 
-  if (activeImageReadCount === 0) {
-    drainDirectoryStatQueue()
-  }
+  drainDirectoryStatQueue()
 }
 
 // Bounded LRU of normalized directory path → (entry fileName → cached mtime).
@@ -232,10 +239,12 @@ const rememberDirectoryModifiedTimes = (
 // mtime — getting it costs a `stat` per entry. Only the `modifiedDesc` sort
 // needs mtime, so the renderer opts in via `withModifiedTime`; the default name
 // sort skips the stats entirely and resolves from the single `readdir`. When
-// stats are needed, they share a global 2-stat concurrency cap and yield to
-// in-flight image reads; background reconciliations also pass
-// `isUsingModifiedTimeCache` to reuse fresh cached mtimes (bounded by a 30 s
-// TTL) and stat only additions, watcher-invalidated names, or expired entries.
+// stats are needed, they share a global concurrency cap (1 while disk image
+// reads are active so image loads keep 3 of Node's 4 libuv workers without
+// starving listings, scaling up to 2 when idle); background reconciliations
+// also pass `isUsingModifiedTimeCache` to reuse fresh cached mtimes (bounded
+// by a 30 s TTL) and stat only additions, watcher-invalidated names, or
+// expired entries.
 // An unreadable entry (permission, broken symlink) keeps `modifiedTime: 0` so
 // it sorts last rather than failing the whole listing.
 const readDirectory: Window["api"]["readDirectory"] =
@@ -353,7 +362,7 @@ const readDirectory: Window["api"]["readDirectory"] =
         Array.from(
           {
             length: Math.min(
-              maxConcurrentDirectoryStats,
+              maxConcurrentDirectoryStatsIdle,
               indicesToStat.length,
             ),
           },

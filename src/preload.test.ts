@@ -255,12 +255,12 @@ describe("readDirectory", () => {
     }
   })
 
-  test("caps aggregate concurrent stats across overlapping listings and yields to an active disk image read", async () => {
+  test("caps aggregate concurrent stats across overlapping listings, throttles to 1 during active image reads, and still completes without starving", async () => {
     const folderPaths = ["pane-a", "pane-b", "pane-c"].map(
       (folderName) => {
         const folderPath = path.join(workPath, folderName)
 
-        for (let index = 0; index < 4; index += 1) {
+        for (let index = 0; index < 3; index += 1) {
           writeFile(
             path.join(folderName, `item-${index}.jpg`),
           )
@@ -269,7 +269,8 @@ describe("readDirectory", () => {
         return folderPath
       },
     )
-    const imagePath = writeFile("photo.jpg", "image bytes")
+    const imagePathA = writeFile("photo-a.jpg", "image a")
+    const imagePathB = writeFile("photo-b.jpg", "image b")
 
     const originalPromiseStat = fs.promises.stat.bind(
       fs.promises,
@@ -278,27 +279,28 @@ describe("readDirectory", () => {
 
     let activeStats = 0
     let maxConcurrentStats = 0
-    let releaseImageStat: (() => void) | undefined
-    let hasImageReadStarted = false
-    let statsStartedWhileImageReading = 0
-    let completedListings = 0
-    let completedListingsWhenImageFinished = -1
+    let maxConcurrentStatsDuringImageReads = 0
+    let activeMockImageReads = 0
+    const releaseImageStats: (() => void)[] = []
 
     const promiseStatSpy = vi
       .spyOn(fs.promises, "stat")
       .mockImplementation(async (...args) => {
-        if (hasImageReadStarted) {
-          statsStartedWhileImageReading += 1
-        }
-
         activeStats += 1
         maxConcurrentStats = Math.max(
           maxConcurrentStats,
           activeStats,
         )
 
+        if (activeMockImageReads > 0) {
+          maxConcurrentStatsDuringImageReads = Math.max(
+            maxConcurrentStatsDuringImageReads,
+            activeStats,
+          )
+        }
+
         await new Promise((resolve) => {
-          setTimeout(resolve, 15)
+          setTimeout(resolve, 10)
         })
 
         try {
@@ -317,12 +319,15 @@ describe("readDirectory", () => {
           stats: fs.Stats,
         ) => void,
       ) => {
-        if (targetPath === imagePath) {
-          hasImageReadStarted = true
-          releaseImageStat = () => {
-            hasImageReadStarted = false
+        if (
+          targetPath === imagePathA ||
+          targetPath === imagePathB
+        ) {
+          activeMockImageReads += 1
+          releaseImageStats.push(() => {
+            activeMockImageReads -= 1
             originalCallbackStat(targetPath, callback)
-          }
+          })
 
           return
         }
@@ -331,51 +336,45 @@ describe("readDirectory", () => {
       }) as typeof fs.stat)
 
     try {
-      const directoryReadings = folderPaths.map(
-        (folderPath) =>
-          api
-            .readDirectory(folderPath, {
-              withModifiedTime: true,
-            })
-            .then((entries) => {
-              completedListings += 1
+      // Hold two overlapping image reads open (matching the loader's 2 slots).
+      const imageReadingA = api.readImageData(imagePathA)
+      const imageReadingB = api.readImageData(imagePathB)
 
-              return entries
-            }),
+      expect(activeMockImageReads).toBe(2)
+
+      // Start overlapping directory listings while both image reads remain in
+      // flight; stats must cap at 1 AND still finish (no starvation).
+      const listings = await Promise.all(
+        folderPaths.map((folderPath) =>
+          api.readDirectory(folderPath, {
+            withModifiedTime: true,
+          }),
+        ),
       )
 
-      // Start the image read while all three directory listings are active.
-      await new Promise((resolve) => {
-        setTimeout(resolve, 5)
-      })
+      expect(listings).toHaveLength(folderPaths.length)
+      expect(maxConcurrentStatsDuringImageReads).toBe(1)
 
-      const imageReading = api
-        .readImageData(imagePath)
-        .then((imageBytes) => {
-          completedListingsWhenImageFinished =
-            completedListings
+      // Release both image reads and verify idle listings still cap globally at 2.
+      while (releaseImageStats.length > 0) {
+        releaseImageStats.shift()?.()
+      }
 
-          return imageBytes
-        })
+      await Promise.all([imageReadingA, imageReadingB])
 
-      await new Promise((resolve) => {
-        setTimeout(resolve, 25)
-      })
-
-      expect(statsStartedWhileImageReading).toBe(0)
-
-      releaseImageStat?.()
-
-      await Promise.all([
-        imageReading,
-        ...directoryReadings,
-      ])
+      await Promise.all(
+        folderPaths.map((folderPath) =>
+          api.readDirectory(folderPath, {
+            withModifiedTime: true,
+          }),
+        ),
+      )
 
       expect(maxConcurrentStats).toBeLessThanOrEqual(2)
-      expect(
-        completedListingsWhenImageFinished,
-      ).toBeLessThan(folderPaths.length)
     } finally {
+      while (releaseImageStats.length > 0) {
+        releaseImageStats.shift()?.()
+      }
       promiseStatSpy.mockRestore()
       callbackStatSpy.mockRestore()
     }
