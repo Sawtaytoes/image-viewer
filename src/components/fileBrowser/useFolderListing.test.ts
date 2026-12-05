@@ -3,6 +3,7 @@ import {
   renderHook,
   waitFor,
 } from "@testing-library/react"
+import { createElement, type ReactNode } from "react"
 import {
   afterEach,
   describe,
@@ -11,6 +12,8 @@ import {
   vi,
 } from "vitest"
 
+import SettingsContext from "../settings/SettingsContext"
+import { sortOrders } from "../settings/sortOrders"
 import useFolderListing from "./useFolderListing"
 
 const originalReadDirectory = window.api.readDirectory
@@ -242,4 +245,185 @@ test("late reads cannot replace the folder after navigation", async () => {
   expect(
     result.current.directories.map(({ name }) => name),
   ).toEqual(["other"])
+})
+
+test("newest-sort reconciliations opt into cached modified times while initial load and refresh read fresh", async () => {
+  vi.useFakeTimers()
+
+  const readDirectory = vi.fn<
+    Window["api"]["readDirectory"]
+  >(() => Promise.resolve([galleryEntry("old")]))
+  window.api.readDirectory = readDirectory
+
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(
+      SettingsContext.Provider,
+      {
+        value: {
+          setSortOrder: () => {},
+          sortOrdersByFolder: {
+            "/pics": sortOrders.modifiedDesc,
+          },
+          toggleSortOrder: () => {},
+        },
+      },
+      children,
+    )
+
+  const { result, unmount } = renderHook(
+    () =>
+      useFolderListing("/pics", {
+        isWatchingForChanges: true,
+      }),
+    { wrapper },
+  )
+
+  await act(async () => {})
+
+  expect(readDirectory).toHaveBeenNthCalledWith(
+    1,
+    "/pics",
+    {
+      withModifiedTime: true,
+    },
+  )
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(3000)
+  })
+
+  expect(readDirectory).toHaveBeenNthCalledWith(
+    2,
+    "/pics",
+    {
+      isUsingModifiedTimeCache: true,
+      withModifiedTime: true,
+    },
+  )
+
+  act(() => {
+    result.current.refresh()
+  })
+
+  await act(async () => {})
+
+  expect(readDirectory).toHaveBeenNthCalledWith(
+    3,
+    "/pics",
+    {
+      withModifiedTime: true,
+    },
+  )
+
+  unmount()
+})
+
+test("pausing and resuming watching stops polling without an extra read and reconciles quietly on return", async () => {
+  vi.useFakeTimers()
+
+  const entry = galleryEntry("old")
+  const added = galleryEntry("added")
+  const readDirectory = vi
+    .fn<Window["api"]["readDirectory"]>()
+    .mockResolvedValueOnce([entry])
+    .mockResolvedValue([entry, added])
+  const stopWatching = vi.fn()
+
+  window.api.readDirectory = readDirectory
+  window.api.watchDirectory = vi.fn(() => stopWatching)
+
+  const { result, rerender, unmount } = renderHook(
+    ({ isWatchingForChanges }) =>
+      useFolderListing("/pics", {
+        isWatchingForChanges,
+      }),
+    { initialProps: { isWatchingForChanges: true } },
+  )
+
+  await act(async () => {})
+
+  expect(readDirectory).toHaveBeenCalledTimes(1)
+
+  rerender({ isWatchingForChanges: false })
+
+  expect(stopWatching).toHaveBeenCalledTimes(1)
+  expect(vi.getTimerCount()).toBe(0)
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(9000)
+  })
+
+  // Pausing watching does not re-read or keep polling.
+  expect(readDirectory).toHaveBeenCalledTimes(1)
+
+  rerender({ isWatchingForChanges: true })
+
+  // Returning to the same loaded folder reconciles without flashing loading.
+  expect(result.current.isLoading).toBe(false)
+
+  await act(async () => {})
+
+  expect(readDirectory).toHaveBeenCalledTimes(2)
+  expect([...result.current.addedPaths]).toEqual([
+    added.filePath,
+  ])
+
+  unmount()
+})
+
+test("polling skips ticks while the document is hidden and reconciles when visible again", async () => {
+  vi.useFakeTimers()
+
+  const readDirectory = vi.fn<
+    Window["api"]["readDirectory"]
+  >(() => Promise.resolve([galleryEntry("old")]))
+  window.api.readDirectory = readDirectory
+
+  let isHidden = true
+  const hiddenDescriptor = Object.getOwnPropertyDescriptor(
+    Document.prototype,
+    "hidden",
+  )
+
+  Object.defineProperty(document, "hidden", {
+    configurable: true,
+    get: () => isHidden,
+  })
+
+  try {
+    const { unmount } = renderHook(() =>
+      useFolderListing("/pics", {
+        isWatchingForChanges: true,
+      }),
+    )
+
+    await act(async () => {})
+    expect(readDirectory).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(9000)
+    })
+
+    expect(readDirectory).toHaveBeenCalledTimes(1)
+
+    isHidden = false
+
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+
+    expect(readDirectory).toHaveBeenCalledTimes(2)
+
+    unmount()
+  } finally {
+    if (hiddenDescriptor) {
+      Object.defineProperty(
+        document,
+        "hidden",
+        hiddenDescriptor,
+      )
+    } else {
+      Reflect.deleteProperty(document, "hidden")
+    }
+  }
 })

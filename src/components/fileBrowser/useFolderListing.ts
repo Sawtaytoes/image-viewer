@@ -2,6 +2,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react"
 
@@ -16,6 +17,32 @@ import useImageFiles from "./useImageFiles"
 
 const initialDirectoryContents: DirectoryEntry[] = []
 const initialAddedPaths: ReadonlySet<string> = new Set()
+
+const areDirectoryContentsEqual = (
+  previous: readonly DirectoryEntry[],
+  next: readonly DirectoryEntry[],
+): boolean => {
+  if (previous.length !== next.length) {
+    return false
+  }
+
+  for (let index = 0; index < previous.length; index += 1) {
+    const left = previous[index]
+    const right = next[index]
+
+    if (
+      left.fileName !== right.fileName ||
+      left.filePath !== right.filePath ||
+      left.isDirectory !== right.isDirectory ||
+      left.isFile !== right.isFile ||
+      left.modifiedTime !== right.modifiedTime
+    ) {
+      return false
+    }
+  }
+
+  return true
+}
 
 export interface FolderListing {
   directories: ImageFile[]
@@ -54,12 +81,27 @@ const useFolderListing = (
   const [isLoading, setIsLoading] = useState(
     Boolean(folderPath),
   )
+  // Tracks which `(folderPath, hasModifiedTimeSort, revision)` snapshot has
+  // already loaded so pausing/resuming `isWatchingForChanges` on the same
+  // folder (e.g. opening/closing the multi-pane viewer) does not flash a
+  // loading spinner or trigger a redundant read when pausing.
+  const lastLoadedKeyRef = useRef("")
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: revision explicitly requests a fresh read of the same folder.
   useEffect(() => {
     let isCancelled = false
     let isReading = false
     let hasPendingRead = false
+    let isPendingReconcile = true
+
+    const fullReadKey = `${folderPath}\0${hasModifiedTimeSort}\0${revision}`
+
+    if (!folderPath) {
+      lastLoadedKeyRef.current = ""
+    }
+
+    const isAlreadyLoaded =
+      Boolean(folderPath) &&
+      lastLoadedKeyRef.current === fullReadKey
 
     setListing((previous) =>
       previous.path === folderPath
@@ -74,25 +116,37 @@ const useFolderListing = (
 
     // Serialize reads: a change during a slow read schedules one more read.
     // Navigation cancels the old effect, so a late result cannot replace it.
-    const read = async () => {
+    const read = async (isReconcile: boolean) => {
       if (isReading) {
         hasPendingRead = true
+        isPendingReconcile =
+          isPendingReconcile && isReconcile
         return
       }
       if (!folderPath || isCancelled) return
       isReading = true
       try {
+        const readOptions =
+          hasModifiedTimeSort && isReconcile
+            ? {
+                isUsingModifiedTimeCache: true,
+                withModifiedTime: true,
+              }
+            : { withModifiedTime: hasModifiedTimeSort }
         const contents = await window.api.readDirectory(
           folderPath,
-          { withModifiedTime: hasModifiedTimeSort },
+          readOptions,
         )
         if (!isCancelled) {
+          lastLoadedKeyRef.current = fullReadKey
           setListing((previous) => {
             if (
               previous.path === folderPath &&
               previous.hasLoaded &&
-              JSON.stringify(previous.contents) ===
-                JSON.stringify(contents)
+              areDirectoryContentsEqual(
+                previous.contents,
+                contents,
+              )
             )
               return previous
             const knownPaths = new Set(
@@ -125,35 +179,69 @@ const useFolderListing = (
         if (!isCancelled) {
           setIsLoading(false)
           if (hasPendingRead) {
+            const isNextReconcile = isPendingReconcile
             hasPendingRead = false
-            void read()
+            isPendingReconcile = true
+            void read(isNextReconcile)
           }
         }
       }
     }
 
-    setIsLoading(Boolean(folderPath))
-    // Subscribe before the first read so additions during startup are not lost.
+    if (!isAlreadyLoaded) {
+      setIsLoading(Boolean(folderPath))
+    }
+
+    // Subscribe before reading so additions during startup are not lost.
     const stopWatching =
       isWatchingForChanges && folderPath
         ? window.api.watchDirectory(
             folderPath,
-            () => void read(),
+            () => void read(true),
           )
         : undefined
-    void read()
+
+    if (!isAlreadyLoaded) {
+      void read(false)
+    } else if (isWatchingForChanges) {
+      void read(true)
+    }
+
     // fs.watch is advisory and can miss network-share changes or stop after a
-    // disconnect. A bounded reconciliation also covers those cases.
+    // disconnect. A bounded reconciliation also covers those cases, paused
+    // while the window is hidden and resumed once visible again.
     const timer =
       isWatchingForChanges && folderPath
         ? window.setInterval(() => {
-            if (!isReading) void read()
+            if (!isReading && !document.hidden) {
+              void read(true)
+            }
           }, 3000)
         : undefined
+
+    const onVisibilityChange = () => {
+      if (!document.hidden && !isReading) {
+        void read(true)
+      }
+    }
+
+    if (isWatchingForChanges && folderPath) {
+      document.addEventListener(
+        "visibilitychange",
+        onVisibilityChange,
+      )
+    }
+
     return () => {
       isCancelled = true
       stopWatching?.()
       window.clearInterval(timer)
+      if (isWatchingForChanges && folderPath) {
+        document.removeEventListener(
+          "visibilitychange",
+          onVisibilityChange,
+        )
+      }
     }
   }, [
     folderPath,

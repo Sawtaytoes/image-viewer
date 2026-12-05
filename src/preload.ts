@@ -8,6 +8,7 @@ import getImageMimeType, {
   imageMimeTypesByExtension,
 } from "./imageMimeTypes"
 import type {
+  DirectoryEntry,
   FolderMatch,
   ImageBytes,
   ImageFile,
@@ -120,55 +121,218 @@ const statPath = (targetPath: string): PathStat => {
   }
 }
 
+// Track active disk image reads so background directory `stat` loops yield
+// before starting their next `stat` rather than starving image viewing and
+// "next" clicks in Node's default 4-thread libuv threadpool.
+let activeImageReadCount = 0
+const imageReadIdleResolvers: (() => void)[] = []
+
+const waitForImageReadsIdle = (): Promise<void> =>
+  activeImageReadCount === 0
+    ? Promise.resolve()
+    : new Promise((resolve) => {
+        imageReadIdleResolvers.push(resolve)
+      })
+
+const beginImageRead = () => {
+  activeImageReadCount += 1
+}
+
+const endImageRead = () => {
+  activeImageReadCount = Math.max(
+    0,
+    activeImageReadCount - 1,
+  )
+
+  if (activeImageReadCount === 0) {
+    while (imageReadIdleResolvers.length > 0) {
+      imageReadIdleResolvers.shift()?.()
+    }
+  }
+}
+
+// Cap concurrent `fs.promises.stat` calls in `readDirectory` to 2 (out of
+// Node's default 4-thread libuv threadpool) so directory listings never block
+// image reads on large local or network-share folders.
+const maxConcurrentDirectoryStats = 2
+
+// Bounded LRU of normalized directory path → (entry fileName → mtimeMs).
+// Background reconciliations pass `isUsingModifiedTimeCache: true` so they only
+// stat newly added or watcher-invalidated entries instead of re-statting the
+// whole directory every 3 seconds.
+const maxCachedModifiedTimeDirectories = 64
+
+const modifiedTimesByDirectory = new Map<
+  string,
+  Map<string, number>
+>()
+
+let directoryCacheVersion = 0
+
+const rememberDirectoryModifiedTimes = (
+  normalizedDirectoryPath: string,
+  modifiedTimes: Map<string, number>,
+) => {
+  modifiedTimesByDirectory.delete(normalizedDirectoryPath)
+  modifiedTimesByDirectory.set(
+    normalizedDirectoryPath,
+    modifiedTimes,
+  )
+
+  if (
+    modifiedTimesByDirectory.size >
+    maxCachedModifiedTimeDirectories
+  ) {
+    const [oldestKey] = modifiedTimesByDirectory.keys()
+
+    if (oldestKey !== undefined) {
+      modifiedTimesByDirectory.delete(oldestKey)
+    }
+  }
+}
+
 // Async directory listing, mapped to plain objects so it can cross the bridge.
 // Replaces the renderer's bindNodeCallback(fs.readdir) + inline mapping.
 //
 // `modifiedTime` (epoch ms) rides along so the renderer can offer a
 // sort-by-date-modified view, but the `Dirent` from `readdir` doesn't carry
-// mtime — getting it costs a `stat` per entry. On large folders that stat storm
-// blocks the whole listing from resolving, so the gallery can't show until
-// every file is stat'd (it used to appear instantly, then fill in). Only the
-// `modifiedDesc` sort needs mtime, so the renderer opts in via
-// `withModifiedTime`; the default name sort skips the stats entirely and the
-// listing resolves from the single `readdir`. An unreadable entry (permission,
-// broken symlink) keeps `modifiedTime: 0` so it sorts last rather than failing
-// the whole listing.
-const readDirectory: Window["api"]["readDirectory"] = (
-  directoryPath,
-  { withModifiedTime: isModifiedTimeIncluded = false } = {},
-) =>
-  fs.promises
-    .readdir(directoryPath, { withFileTypes: true })
-    .then((entries) =>
-      Promise.all(
-        entries.map(async (entry) => {
-          const filePath = path.join(
-            directoryPath,
-            entry.name,
-          )
-
-          let modifiedTime = 0
-
-          if (isModifiedTimeIncluded) {
-            try {
-              modifiedTime = (
-                await fs.promises.stat(filePath)
-              ).mtimeMs
-            } catch {
-              modifiedTime = 0
-            }
-          }
-
-          return {
-            fileName: entry.name,
-            filePath,
-            isDirectory: entry.isDirectory(),
-            isFile: entry.isFile(),
-            modifiedTime,
-          }
-        }),
-      ),
+// mtime — getting it costs a `stat` per entry. Only the `modifiedDesc` sort
+// needs mtime, so the renderer opts in via `withModifiedTime`; the default name
+// sort skips the stats entirely and resolves from the single `readdir`. When
+// stats are needed, they run with bounded concurrency and yield to in-flight
+// image reads; background reconciliations also pass `isUsingModifiedTimeCache`
+// to reuse cached mtimes for unchanged entries and stat only additions or
+// watcher-invalidated names. An unreadable entry (permission, broken symlink)
+// keeps `modifiedTime: 0` so it sorts last rather than failing the whole
+// listing.
+const readDirectory: Window["api"]["readDirectory"] =
+  async (
+    directoryPath,
+    {
+      isUsingModifiedTimeCache = false,
+      withModifiedTime: isModifiedTimeIncluded = false,
+    } = {},
+  ) => {
+    const startCacheVersion = directoryCacheVersion
+    const entries = await fs.promises.readdir(
+      directoryPath,
+      {
+        withFileTypes: true,
+      },
     )
+
+    if (!isModifiedTimeIncluded) {
+      return entries.map((entry) => ({
+        fileName: entry.name,
+        filePath: path.join(directoryPath, entry.name),
+        isDirectory: entry.isDirectory(),
+        isFile: entry.isFile(),
+        modifiedTime: 0,
+      }))
+    }
+
+    const normalizedDirectoryPath =
+      path.resolve(directoryPath)
+    const cachedModifiedTimes = isUsingModifiedTimeCache
+      ? modifiedTimesByDirectory.get(
+          normalizedDirectoryPath,
+        )
+      : undefined
+
+    const results = new Array<DirectoryEntry>(
+      entries.length,
+    )
+    const nextModifiedTimes = new Map<string, number>()
+    const indicesToStat: number[] = []
+
+    entries.forEach((entry, index) => {
+      const filePath = path.join(directoryPath, entry.name)
+      const cachedModifiedTime = cachedModifiedTimes?.get(
+        entry.name,
+      )
+
+      if (cachedModifiedTime !== undefined) {
+        results[index] = {
+          fileName: entry.name,
+          filePath,
+          isDirectory: entry.isDirectory(),
+          isFile: entry.isFile(),
+          modifiedTime: cachedModifiedTime,
+        }
+        nextModifiedTimes.set(
+          entry.name,
+          cachedModifiedTime,
+        )
+      } else {
+        indicesToStat.push(index)
+      }
+    })
+
+    let nextCursor = 0
+
+    const statWorker = async () => {
+      while (nextCursor < indicesToStat.length) {
+        const entryIndex = indicesToStat[nextCursor]
+
+        nextCursor += 1
+
+        if (entryIndex === undefined) {
+          break
+        }
+
+        await waitForImageReadsIdle()
+
+        const entry = entries[entryIndex]
+        const filePath = path.join(
+          directoryPath,
+          entry.name,
+        )
+
+        let modifiedTime = 0
+
+        try {
+          modifiedTime = (await fs.promises.stat(filePath))
+            .mtimeMs
+          nextModifiedTimes.set(entry.name, modifiedTime)
+        } catch {
+          modifiedTime = 0
+        }
+
+        results[entryIndex] = {
+          fileName: entry.name,
+          filePath,
+          isDirectory: entry.isDirectory(),
+          isFile: entry.isFile(),
+          modifiedTime,
+        }
+      }
+    }
+
+    if (indicesToStat.length > 0) {
+      await Promise.all(
+        Array.from(
+          {
+            length: Math.min(
+              maxConcurrentDirectoryStats,
+              indicesToStat.length,
+            ),
+          },
+          statWorker,
+        ),
+      )
+    }
+
+    // Only persist the snapshot when no watcher invalidation occurred mid-read,
+    // so a slow read can never overwrite a newer entry invalidation.
+    if (directoryCacheVersion === startCacheVersion) {
+      rememberDirectoryModifiedTimes(
+        normalizedDirectoryPath,
+        nextModifiedTimes,
+      )
+    }
+
+    return results
+  }
 
 // Tells the renderer when a folder's own entries change on disk, so an open
 // gallery picks up folders and images added or removed outside the app. Only
@@ -184,6 +348,8 @@ const watchDirectory = (
   directoryPath: string,
   onChange: () => void,
 ) => {
+  const normalizedDirectoryPath =
+    path.resolve(directoryPath)
   let watcher: fs.FSWatcher | undefined
   let settleTimer: NodeJS.Timeout | undefined
 
@@ -194,13 +360,28 @@ const watchDirectory = (
   }
 
   try {
-    watcher = fs.watch(directoryPath, () => {
-      clearTimeout(settleTimer)
-      settleTimer = setTimeout(
-        onChange,
-        directoryChangeSettleMs,
-      )
-    })
+    watcher = fs.watch(
+      directoryPath,
+      (_eventType, filename) => {
+        directoryCacheVersion += 1
+
+        if (filename) {
+          modifiedTimesByDirectory
+            .get(normalizedDirectoryPath)
+            ?.delete(filename)
+        } else {
+          modifiedTimesByDirectory.delete(
+            normalizedDirectoryPath,
+          )
+        }
+
+        clearTimeout(settleTimer)
+        settleTimer = setTimeout(
+          onChange,
+          directoryChangeSettleMs,
+        )
+      },
+    )
 
     // Deleting the watched folder itself surfaces here on Windows; stop quietly.
     watcher.on("error", close)
@@ -462,6 +643,10 @@ const transcodedImageExtensions = new Set([
   ".heif",
 ])
 
+// 512 KiB chunks keep multi-MB photos to a handful of libuv/SMB reads while
+// still updating the progress bar smoothly on large files.
+const imageReadChunkBytes = 512 * 1024
+
 // Stream a file off disk, reporting byte-level progress as it goes. Resolves
 // with the same `{ data, mimeType }` shape the renderer already expects. An
 // aborted `signal` stops the read and rejects with an `AbortError`.
@@ -473,22 +658,36 @@ const readImageDataStreamed = (
   signal: AbortSignal,
 ) =>
   new Promise<ImageBytes>((resolve, reject) => {
+    if (signal.aborted) {
+      reject(createCanceledReadError())
+      return
+    }
+
     fs.stat(filePath, (statError, stats) => {
       if (statError) {
         reject(statError)
         return
       }
 
+      if (signal.aborted) {
+        reject(createCanceledReadError())
+        return
+      }
+
       const totalBytes = stats.size
       const chunks: Buffer[] = []
       let bytesRead = 0
+      let lastReportedPercentage = -1
 
       const stream = fs.createReadStream(filePath, {
+        highWaterMark: imageReadChunkBytes,
         signal,
       })
 
       stream.on("data", (chunk) => {
-        const bufferChunk = Buffer.from(chunk)
+        const bufferChunk = Buffer.isBuffer(chunk)
+          ? chunk
+          : Buffer.from(chunk)
 
         chunks.push(bufferChunk)
         bytesRead += bufferChunk.length
@@ -496,22 +695,34 @@ const readImageDataStreamed = (
         // 0-byte files have no meaningful fraction; the `end` handler still
         // resolves them and the caller emits a final 100%.
         if (onProgress && totalBytes > 0) {
-          onProgress(
-            Math.round((bytesRead / totalBytes) * 100),
+          const percentage = Math.round(
+            (bytesRead / totalBytes) * 100,
           )
+
+          if (percentage !== lastReportedPercentage) {
+            lastReportedPercentage = percentage
+            onProgress(percentage)
+          }
         }
       })
 
       stream.on("error", reject)
 
       stream.on("end", () => {
-        const buffer = Buffer.concat(chunks)
+        const buffer =
+          chunks.length === 1
+            ? chunks[0]
+            : Buffer.concat(chunks)
+        const data =
+          buffer.buffer instanceof ArrayBuffer
+            ? buffer.buffer.slice(
+                buffer.byteOffset,
+                buffer.byteOffset + buffer.byteLength,
+              )
+            : Uint8Array.from(buffer).buffer
 
         resolve({
-          data: buffer.buffer.slice(
-            buffer.byteOffset,
-            buffer.byteOffset + buffer.byteLength,
-          ),
+          data,
           mimeType: getImageMimeType(
             path.extname(filePath),
           ),
@@ -585,10 +796,16 @@ const readImageData: Window["api"]["readImageData"] = (
   }
 
   // Everything but HEIC is read straight off disk here — the fast path, no
-  // IPC round-trip.
-  const read = transcodedImageExtensions.has(
+  // IPC round-trip. Mark disk reads active so background directory stats yield.
+  const isTranscodedImage = transcodedImageExtensions.has(
     path.extname(filePath).toLowerCase(),
   )
+
+  if (!isTranscodedImage) {
+    beginImageRead()
+  }
+
+  const read = isTranscodedImage
     ? readHeicAsJpeg(
         filePath,
         requestId,
@@ -601,6 +818,10 @@ const readImageData: Window["api"]["readImageData"] = (
       )
 
   return read.finally(() => {
+    if (!isTranscodedImage) {
+      endImageRead()
+    }
+
     if (
       requestId !== undefined &&
       readAbortControllersByRequestId.get(requestId) ===

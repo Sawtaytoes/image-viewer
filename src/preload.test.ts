@@ -151,6 +151,139 @@ describe("readDirectory", () => {
     expect(entry?.modifiedTime).toBe(modifiedTime.getTime())
   })
 
+  test("reuses cached modified times during cached reconciliations and stats only new entries", async () => {
+    const existingPath = writeFile("existing.jpg")
+    const firstTime = new Date("2024-05-06T07:08:09Z")
+
+    fs.utimesSync(existingPath, firstTime, firstTime)
+
+    await api.readDirectory(workPath, {
+      withModifiedTime: true,
+    })
+
+    const statSpy = vi.spyOn(fs.promises, "stat")
+    const addedPath = writeFile("added.jpg")
+    const addedTime = new Date("2025-01-02T03:04:05Z")
+
+    fs.utimesSync(addedPath, addedTime, addedTime)
+
+    const entries = await api.readDirectory(workPath, {
+      isUsingModifiedTimeCache: true,
+      withModifiedTime: true,
+    })
+
+    expect(statSpy).toHaveBeenCalledTimes(1)
+    expect(statSpy).toHaveBeenCalledWith(addedPath)
+    expect(
+      entries
+        .sort((left, right) =>
+          left.fileName.localeCompare(right.fileName),
+        )
+        .map(({ fileName, modifiedTime }) => ({
+          fileName,
+          modifiedTime,
+        })),
+    ).toEqual([
+      {
+        fileName: "added.jpg",
+        modifiedTime: addedTime.getTime(),
+      },
+      {
+        fileName: "existing.jpg",
+        modifiedTime: firstTime.getTime(),
+      },
+    ])
+
+    statSpy.mockRestore()
+  })
+
+  test("caps concurrent entry stats and yields to an active disk image read", async () => {
+    const imagePath = writeFile("photo.jpg", "image bytes")
+
+    for (let index = 0; index < 6; index += 1) {
+      writeFile(`item-${index}.jpg`)
+    }
+
+    const originalPromiseStat = fs.promises.stat.bind(
+      fs.promises,
+    )
+    const originalCallbackStat = fs.stat.bind(fs)
+
+    let activeStats = 0
+    let maxConcurrentStats = 0
+    let releaseImageStat: (() => void) | undefined
+    let hasImageReadStarted = false
+    let statsStartedWhileImageReading = 0
+
+    const promiseStatSpy = vi
+      .spyOn(fs.promises, "stat")
+      .mockImplementation(async (...args) => {
+        if (hasImageReadStarted) {
+          statsStartedWhileImageReading += 1
+        }
+
+        activeStats += 1
+        maxConcurrentStats = Math.max(
+          maxConcurrentStats,
+          activeStats,
+        )
+
+        await new Promise((resolve) => {
+          setTimeout(resolve, 10)
+        })
+
+        try {
+          return await originalPromiseStat(...args)
+        } finally {
+          activeStats -= 1
+        }
+      })
+
+    const callbackStatSpy = vi
+      .spyOn(fs, "stat")
+      .mockImplementation(((
+        targetPath: fs.PathLike,
+        callback: (
+          error: NodeJS.ErrnoException | null,
+          stats: fs.Stats,
+        ) => void,
+      ) => {
+        if (targetPath === imagePath) {
+          hasImageReadStarted = true
+          releaseImageStat = () => {
+            hasImageReadStarted = false
+            originalCallbackStat(targetPath, callback)
+          }
+
+          return
+        }
+
+        originalCallbackStat(targetPath, callback)
+      }) as typeof fs.stat)
+
+    try {
+      const imageReading = api.readImageData(imagePath)
+      const directoryReading = api.readDirectory(workPath, {
+        withModifiedTime: true,
+      })
+
+      await new Promise((resolve) => {
+        setTimeout(resolve, 25)
+      })
+
+      expect(statsStartedWhileImageReading).toBe(0)
+
+      releaseImageStat?.()
+
+      await Promise.all([imageReading, directoryReading])
+
+      expect(maxConcurrentStats).toBeLessThanOrEqual(2)
+    } finally {
+      promiseStatSpy.mockRestore()
+      callbackStatSpy.mockRestore()
+    }
+  })
+
   test("rejects a folder that does not exist", async () => {
     await expect(
       api.readDirectory(path.join(workPath, "missing")),
@@ -290,6 +423,58 @@ describe("watchDirectory", () => {
     )
 
     expect(unsubscribe).not.toThrow()
+  })
+
+  test("invalidates cached modified time for a changed entry so cached reads refresh it", async () => {
+    const targetPath = writeFile("changed.jpg", "a")
+    const untouchedPath = writeFile("untouched.jpg", "b")
+    const oldTime = new Date("2024-05-06T07:08:09Z")
+    const updatedTime = new Date("2025-06-07T08:09:10Z")
+
+    fs.utimesSync(targetPath, oldTime, oldTime)
+    fs.utimesSync(untouchedPath, oldTime, oldTime)
+
+    await api.readDirectory(workPath, {
+      withModifiedTime: true,
+    })
+
+    const onChange = vi.fn()
+    const unsubscribe = api.watchDirectory(
+      workPath,
+      onChange,
+    )
+
+    try {
+      fs.writeFileSync(targetPath, "updated bytes")
+      fs.utimesSync(targetPath, updatedTime, updatedTime)
+
+      await vi.waitFor(
+        () => {
+          expect(onChange).toHaveBeenCalled()
+        },
+        { timeout: 3000 },
+      )
+
+      const statSpy = vi.spyOn(fs.promises, "stat")
+      const entries = await api.readDirectory(workPath, {
+        isUsingModifiedTimeCache: true,
+        withModifiedTime: true,
+      })
+
+      expect(statSpy).toHaveBeenCalledWith(targetPath)
+      expect(statSpy).not.toHaveBeenCalledWith(
+        untouchedPath,
+      )
+      expect(
+        entries.find(
+          ({ fileName }) => fileName === "changed.jpg",
+        )?.modifiedTime,
+      ).toBe(updatedTime.getTime())
+
+      statSpy.mockRestore()
+    } finally {
+      unsubscribe()
+    }
   })
 })
 

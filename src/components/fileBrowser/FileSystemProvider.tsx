@@ -2,10 +2,12 @@ import {
   memo,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useState,
 } from "react"
+import WorkspaceContext from "../workspace/WorkspaceContext"
 // The drive list surfaced at the root (empty filePath), shared with the
 // in-viewer `PaneGallery` so both climb to the same all-drives view.
 import driveDirectories from "./driveDirectories"
@@ -78,13 +80,20 @@ const FileSystemProvider = ({
     }
   }, [filePath, isRootFilePath])
 
+  // While multi-pane viewer columns cover the browser, each pane owns its own
+  // live listing; pause the hidden browser folder's watcher and 3-second poll
+  // so it does not compete with image reads, and reconcile once on return.
+  // Keep watching when `panes` is empty (both in the browser and in the legacy
+  // single-image overlay, which reads `FileSystemContext.imageFiles`).
+  const { panes } = useContext(WorkspaceContext)
+
   const {
     addedPaths,
     directories: listedDirectories,
     imageFiles,
     isLoading,
   } = useFolderListing(filePath, {
-    isWatchingForChanges: true,
+    isWatchingForChanges: panes.length === 0,
   })
 
   // At the root there is no folder to list, so surface the drives instead.

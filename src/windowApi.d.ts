@@ -139,11 +139,16 @@ declare global {
       getDriveRoots: () => string[]
       // `withModifiedTime` opts into a `stat` per entry for `modifiedTime`
       // (needed only by the date-modified sort); the default name sort skips it
-      // so large folders list instantly.
+      // so large folders list instantly. `isUsingModifiedTimeCache` lets
+      // background reconciliations reuse cached `mtime` values for unchanged
+      // entries and stat only newly added or watcher-invalidated entries.
       readDirectory: (
         directoryPath: string,
-        // eslint-disable-next-line @typescript-eslint/naming-convention -- matches the preload's runtime option name
-        options?: { withModifiedTime?: boolean },
+        options?: {
+          isUsingModifiedTimeCache?: boolean
+          // eslint-disable-next-line @typescript-eslint/naming-convention -- matches the preload's runtime option name
+          withModifiedTime?: boolean
+        },
       ) => Promise<DirectoryEntry[]>
       readImageData: (
         filePath: string,
