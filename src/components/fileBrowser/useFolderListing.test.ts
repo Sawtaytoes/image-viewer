@@ -270,12 +270,15 @@ test("newest-sort reconciliations opt into cached modified times while initial l
       children,
     )
 
-  const { result, unmount } = renderHook(
-    () =>
+  const { result, rerender, unmount } = renderHook(
+    ({ isWatchingForChanges }) =>
       useFolderListing("/pics", {
-        isWatchingForChanges: true,
+        isWatchingForChanges,
       }),
-    { wrapper },
+    {
+      initialProps: { isWatchingForChanges: true },
+      wrapper,
+    },
   )
 
   await act(async () => {})
@@ -309,6 +312,22 @@ test("newest-sort reconciliations opt into cached modified times while initial l
 
   expect(readDirectory).toHaveBeenNthCalledWith(
     3,
+    "/pics",
+    {
+      withModifiedTime: true,
+    },
+  )
+
+  // Pausing and resuming watching re-reads fresh mtimes so changes while
+  // paused are not missed, without flashing loading.
+  rerender({ isWatchingForChanges: false })
+  rerender({ isWatchingForChanges: true })
+  expect(result.current.isLoading).toBe(false)
+
+  await act(async () => {})
+
+  expect(readDirectory).toHaveBeenNthCalledWith(
+    4,
     "/pics",
     {
       withModifiedTime: true,

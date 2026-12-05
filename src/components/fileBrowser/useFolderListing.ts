@@ -204,7 +204,9 @@ const useFolderListing = (
     if (!isAlreadyLoaded) {
       void read(false)
     } else if (isWatchingForChanges) {
-      void read(true)
+      // Resuming after the watcher was paused (e.g. closing the viewer) reads
+      // fresh mtimes so changes that occurred while unwatched are not missed.
+      void read(false)
     }
 
     // fs.watch is advisory and can miss network-share changes or stop after a
@@ -221,7 +223,7 @@ const useFolderListing = (
 
     const onVisibilityChange = () => {
       if (!document.hidden && !isReading) {
-        void read(true)
+        void read(false)
       }
     }
 

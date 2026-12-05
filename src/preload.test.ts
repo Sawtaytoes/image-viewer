@@ -197,12 +197,79 @@ describe("readDirectory", () => {
     statSpy.mockRestore()
   })
 
-  test("caps concurrent entry stats and yields to an active disk image read", async () => {
-    const imagePath = writeFile("photo.jpg", "image bytes")
+  test("revalidates cached modified times once the TTL expires even without a watcher event", async () => {
+    const filePath = writeFile("existing.jpg")
+    const firstTime = new Date("2024-05-06T07:08:09Z")
+    const updatedTime = new Date("2025-07-08T09:10:11Z")
 
-    for (let index = 0; index < 6; index += 1) {
-      writeFile(`item-${index}.jpg`)
+    fs.utimesSync(filePath, firstTime, firstTime)
+
+    let currentNowMs = 1_000_000
+    const nowSpy = vi
+      .spyOn(Date, "now")
+      .mockImplementation(() => currentNowMs)
+
+    try {
+      await api.readDirectory(workPath, {
+        withModifiedTime: true,
+      })
+
+      fs.utimesSync(filePath, updatedTime, updatedTime)
+
+      // Within the 30 s TTL, cached reconciliation skips re-statting.
+      currentNowMs += 10_000
+      const statSpy = vi.spyOn(fs.promises, "stat")
+
+      const cachedEntries = await api.readDirectory(
+        workPath,
+        {
+          isUsingModifiedTimeCache: true,
+          withModifiedTime: true,
+        },
+      )
+
+      expect(statSpy).not.toHaveBeenCalled()
+      expect(cachedEntries[0]?.modifiedTime).toBe(
+        firstTime.getTime(),
+      )
+
+      // Past the 30 s TTL, cached reconciliation re-stats and picks up the new mtime.
+      currentNowMs += 25_000
+
+      const refreshedEntries = await api.readDirectory(
+        workPath,
+        {
+          isUsingModifiedTimeCache: true,
+          withModifiedTime: true,
+        },
+      )
+
+      expect(statSpy).toHaveBeenCalledTimes(1)
+      expect(refreshedEntries[0]?.modifiedTime).toBe(
+        updatedTime.getTime(),
+      )
+
+      statSpy.mockRestore()
+    } finally {
+      nowSpy.mockRestore()
     }
+  })
+
+  test("caps aggregate concurrent stats across overlapping listings and yields to an active disk image read", async () => {
+    const folderPaths = ["pane-a", "pane-b", "pane-c"].map(
+      (folderName) => {
+        const folderPath = path.join(workPath, folderName)
+
+        for (let index = 0; index < 4; index += 1) {
+          writeFile(
+            path.join(folderName, `item-${index}.jpg`),
+          )
+        }
+
+        return folderPath
+      },
+    )
+    const imagePath = writeFile("photo.jpg", "image bytes")
 
     const originalPromiseStat = fs.promises.stat.bind(
       fs.promises,
@@ -214,6 +281,8 @@ describe("readDirectory", () => {
     let releaseImageStat: (() => void) | undefined
     let hasImageReadStarted = false
     let statsStartedWhileImageReading = 0
+    let completedListings = 0
+    let completedListingsWhenImageFinished = -1
 
     const promiseStatSpy = vi
       .spyOn(fs.promises, "stat")
@@ -229,7 +298,7 @@ describe("readDirectory", () => {
         )
 
         await new Promise((resolve) => {
-          setTimeout(resolve, 10)
+          setTimeout(resolve, 15)
         })
 
         try {
@@ -262,10 +331,32 @@ describe("readDirectory", () => {
       }) as typeof fs.stat)
 
     try {
-      const imageReading = api.readImageData(imagePath)
-      const directoryReading = api.readDirectory(workPath, {
-        withModifiedTime: true,
+      const directoryReadings = folderPaths.map(
+        (folderPath) =>
+          api
+            .readDirectory(folderPath, {
+              withModifiedTime: true,
+            })
+            .then((entries) => {
+              completedListings += 1
+
+              return entries
+            }),
+      )
+
+      // Start the image read while all three directory listings are active.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 5)
       })
+
+      const imageReading = api
+        .readImageData(imagePath)
+        .then((imageBytes) => {
+          completedListingsWhenImageFinished =
+            completedListings
+
+          return imageBytes
+        })
 
       await new Promise((resolve) => {
         setTimeout(resolve, 25)
@@ -275,9 +366,15 @@ describe("readDirectory", () => {
 
       releaseImageStat?.()
 
-      await Promise.all([imageReading, directoryReading])
+      await Promise.all([
+        imageReading,
+        ...directoryReadings,
+      ])
 
       expect(maxConcurrentStats).toBeLessThanOrEqual(2)
+      expect(
+        completedListingsWhenImageFinished,
+      ).toBeLessThan(folderPaths.length)
     } finally {
       promiseStatSpy.mockRestore()
       callbackStatSpy.mockRestore()

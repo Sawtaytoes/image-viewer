@@ -121,18 +121,51 @@ const statPath = (targetPath: string): PathStat => {
   }
 }
 
-// Track active disk image reads so background directory `stat` loops yield
-// before starting their next `stat` rather than starving image viewing and
-// "next" clicks in Node's default 4-thread libuv threadpool.
-let activeImageReadCount = 0
-const imageReadIdleResolvers: (() => void)[] = []
+// Shared process-wide concurrency gate for directory `stat` calls. Capping
+// concurrent `fs.promises.stat` calls to 2 across ALL overlapping
+// `readDirectory` calls leaves at least 2 of Node's default 4 libuv threads
+// free, and yielding while `activeImageReadCount > 0` prioritizes image viewing
+// and "next" clicks over background directory statting.
+const maxConcurrentDirectoryStats = 2
 
-const waitForImageReadsIdle = (): Promise<void> =>
-  activeImageReadCount === 0
-    ? Promise.resolve()
-    : new Promise((resolve) => {
-        imageReadIdleResolvers.push(resolve)
-      })
+let activeImageReadCount = 0
+let activeDirectoryStatCount = 0
+const directoryStatWaiters: (() => void)[] = []
+
+const drainDirectoryStatQueue = () => {
+  while (
+    activeImageReadCount === 0 &&
+    activeDirectoryStatCount <
+      maxConcurrentDirectoryStats &&
+    directoryStatWaiters.length > 0
+  ) {
+    activeDirectoryStatCount += 1
+    directoryStatWaiters.shift()?.()
+  }
+}
+
+const acquireDirectoryStatSlot = (): Promise<void> => {
+  if (
+    activeImageReadCount === 0 &&
+    activeDirectoryStatCount < maxConcurrentDirectoryStats
+  ) {
+    activeDirectoryStatCount += 1
+
+    return Promise.resolve()
+  }
+
+  return new Promise((resolve) => {
+    directoryStatWaiters.push(resolve)
+  })
+}
+
+const releaseDirectoryStatSlot = () => {
+  activeDirectoryStatCount = Math.max(
+    0,
+    activeDirectoryStatCount - 1,
+  )
+  drainDirectoryStatQueue()
+}
 
 const beginImageRead = () => {
   activeImageReadCount += 1
@@ -145,33 +178,33 @@ const endImageRead = () => {
   )
 
   if (activeImageReadCount === 0) {
-    while (imageReadIdleResolvers.length > 0) {
-      imageReadIdleResolvers.shift()?.()
-    }
+    drainDirectoryStatQueue()
   }
 }
 
-// Cap concurrent `fs.promises.stat` calls in `readDirectory` to 2 (out of
-// Node's default 4-thread libuv threadpool) so directory listings never block
-// image reads on large local or network-share folders.
-const maxConcurrentDirectoryStats = 2
-
-// Bounded LRU of normalized directory path → (entry fileName → mtimeMs).
+// Bounded LRU of normalized directory path → (entry fileName → cached mtime).
 // Background reconciliations pass `isUsingModifiedTimeCache: true` so they only
-// stat newly added or watcher-invalidated entries instead of re-statting the
-// whole directory every 3 seconds.
+// stat newly added, watcher-invalidated, or TTL-expired entries instead of
+// re-statting the whole directory every 3 seconds. The 30 s TTL bounds
+// staleness if SMB misses an in-place mtime change or watching is unavailable.
 const maxCachedModifiedTimeDirectories = 64
+const modifiedTimeCacheTtlMs = 30_000
+
+interface CachedModifiedTime {
+  cachedAtMs: number
+  modifiedTime: number
+}
 
 const modifiedTimesByDirectory = new Map<
   string,
-  Map<string, number>
+  Map<string, CachedModifiedTime>
 >()
 
 let directoryCacheVersion = 0
 
 const rememberDirectoryModifiedTimes = (
   normalizedDirectoryPath: string,
-  modifiedTimes: Map<string, number>,
+  modifiedTimes: Map<string, CachedModifiedTime>,
 ) => {
   modifiedTimesByDirectory.delete(normalizedDirectoryPath)
   modifiedTimesByDirectory.set(
@@ -199,12 +232,12 @@ const rememberDirectoryModifiedTimes = (
 // mtime — getting it costs a `stat` per entry. Only the `modifiedDesc` sort
 // needs mtime, so the renderer opts in via `withModifiedTime`; the default name
 // sort skips the stats entirely and resolves from the single `readdir`. When
-// stats are needed, they run with bounded concurrency and yield to in-flight
-// image reads; background reconciliations also pass `isUsingModifiedTimeCache`
-// to reuse cached mtimes for unchanged entries and stat only additions or
-// watcher-invalidated names. An unreadable entry (permission, broken symlink)
-// keeps `modifiedTime: 0` so it sorts last rather than failing the whole
-// listing.
+// stats are needed, they share a global 2-stat concurrency cap and yield to
+// in-flight image reads; background reconciliations also pass
+// `isUsingModifiedTimeCache` to reuse fresh cached mtimes (bounded by a 30 s
+// TTL) and stat only additions, watcher-invalidated names, or expired entries.
+// An unreadable entry (permission, broken symlink) keeps `modifiedTime: 0` so
+// it sorts last rather than failing the whole listing.
 const readDirectory: Window["api"]["readDirectory"] =
   async (
     directoryPath,
@@ -233,6 +266,7 @@ const readDirectory: Window["api"]["readDirectory"] =
 
     const normalizedDirectoryPath =
       path.resolve(directoryPath)
+    const nowMs = Date.now()
     const cachedModifiedTimes = isUsingModifiedTimeCache
       ? modifiedTimesByDirectory.get(
           normalizedDirectoryPath,
@@ -242,27 +276,28 @@ const readDirectory: Window["api"]["readDirectory"] =
     const results = new Array<DirectoryEntry>(
       entries.length,
     )
-    const nextModifiedTimes = new Map<string, number>()
+    const nextModifiedTimes = new Map<
+      string,
+      CachedModifiedTime
+    >()
     const indicesToStat: number[] = []
 
     entries.forEach((entry, index) => {
       const filePath = path.join(directoryPath, entry.name)
-      const cachedModifiedTime = cachedModifiedTimes?.get(
-        entry.name,
-      )
+      const cached = cachedModifiedTimes?.get(entry.name)
+      const isFreshCacheHit =
+        cached !== undefined &&
+        nowMs - cached.cachedAtMs < modifiedTimeCacheTtlMs
 
-      if (cachedModifiedTime !== undefined) {
+      if (isFreshCacheHit) {
         results[index] = {
           fileName: entry.name,
           filePath,
           isDirectory: entry.isDirectory(),
           isFile: entry.isFile(),
-          modifiedTime: cachedModifiedTime,
+          modifiedTime: cached.modifiedTime,
         }
-        nextModifiedTimes.set(
-          entry.name,
-          cachedModifiedTime,
-        )
+        nextModifiedTimes.set(entry.name, cached)
       } else {
         indicesToStat.push(index)
       }
@@ -280,7 +315,7 @@ const readDirectory: Window["api"]["readDirectory"] =
           break
         }
 
-        await waitForImageReadsIdle()
+        await acquireDirectoryStatSlot()
 
         const entry = entries[entryIndex]
         const filePath = path.join(
@@ -293,9 +328,14 @@ const readDirectory: Window["api"]["readDirectory"] =
         try {
           modifiedTime = (await fs.promises.stat(filePath))
             .mtimeMs
-          nextModifiedTimes.set(entry.name, modifiedTime)
+          nextModifiedTimes.set(entry.name, {
+            cachedAtMs: Date.now(),
+            modifiedTime,
+          })
         } catch {
           modifiedTime = 0
+        } finally {
+          releaseDirectoryStatSlot()
         }
 
         results[entryIndex] = {
