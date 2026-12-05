@@ -1,3 +1,10 @@
+## [2.17.3](https://github.com/Sawtaytoes/image-viewer/compare/v2.17.2...v2.17.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* stop background folder polling from starving image reads ([#67](https://github.com/Sawtaytoes/image-viewer/issues/67)) ([2e859b5](https://github.com/Sawtaytoes/image-viewer/commit/2e859b56c8901a28210e048170862a0624dee4a5))
+
 ## [2.17.2](https://github.com/Sawtaytoes/image-viewer/compare/v2.17.1...v2.17.2) (2026-12-03)
 
 
