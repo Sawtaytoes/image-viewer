@@ -1,3 +1,10 @@
+## [2.17.4](https://github.com/Sawtaytoes/image-viewer/compare/v2.17.3...v2.17.4) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** move the installer makers' glob 7 to glob 14.0.7 (GHSA-c6wh-w8c3-cv3g) ([#68](https://github.com/Sawtaytoes/image-viewer/issues/68)) ([d1575c8](https://github.com/Sawtaytoes/image-viewer/commit/d1575c82288a2b8e35d30dd3be5a90e263ca4e1f))
+
 ## [2.17.3](https://github.com/Sawtaytoes/image-viewer/compare/v2.17.2...v2.17.3) (2026-12-05)
 
 
