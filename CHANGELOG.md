@@ -1,3 +1,10 @@
+## [2.18.1](https://github.com/Sawtaytoes/image-viewer/compare/v2.18.0...v2.18.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* write saved queue and update restore files atomically ([#71](https://github.com/Sawtaytoes/image-viewer/issues/71)) ([a971702](https://github.com/Sawtaytoes/image-viewer/commit/a971702c2755085d2268f6f0e9a4c1cb0ab180e6))
+
 # [2.18.0](https://github.com/Sawtaytoes/image-viewer/compare/v2.17.4...v2.18.0) (2026-12-14)
 
 
