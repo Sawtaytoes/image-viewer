@@ -620,11 +620,27 @@ ipcMain.handle(
       } catch {
         // Proceed with the update even if the restore snapshot could not be written.
       }
+    } else {
+      try {
+        fs.rmSync(updateRestoreFilePath(), { force: true })
+      } catch {
+        // Best-effort cleanup of any stale restore file.
+      }
     }
 
-    autoUpdater.quitAndInstall()
+    try {
+      autoUpdater.quitAndInstall()
 
-    return true
+      return true
+    } catch {
+      try {
+        fs.rmSync(updateRestoreFilePath(), { force: true })
+      } catch {
+        // Best-effort cleanup.
+      }
+
+      return false
+    }
   },
 )
 
