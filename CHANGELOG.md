@@ -1,3 +1,10 @@
+## [2.18.2](https://github.com/Sawtaytoes/image-viewer/compare/v2.18.1...v2.18.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* retry Windows renames, apply the update restore once, and keep the queue when a save fails ([#72](https://github.com/Sawtaytoes/image-viewer/issues/72)) ([2f5fb05](https://github.com/Sawtaytoes/image-viewer/commit/2f5fb05e01eaffda8e5d484f4867e2f35c65aa94))
+
 ## [2.18.1](https://github.com/Sawtaytoes/image-viewer/compare/v2.18.0...v2.18.1) (2026-12-14)
 
 
