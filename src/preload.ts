@@ -1062,6 +1062,50 @@ const api: Window["api"] = {
     save: (layout) =>
       ipcRenderer.invoke("queue:save", layout),
   },
+  selfUpdate: {
+    consumeRestore: () =>
+      ipcRenderer
+        .invoke("selfUpdate:consumeRestore")
+        .then((saved: SavedQueue | null) => {
+          if (fakeFileSystem) {
+            for (const [
+              folderPath,
+              index,
+            ] of Object.entries(
+              saved?.lastIndexByPath ?? {},
+            )) {
+              fakeFileSystem.setFolderLastIndex(
+                folderPath,
+                index,
+              )
+            }
+          }
+
+          return saved
+        }),
+    getReadyVersion: () =>
+      ipcRenderer.invoke("selfUpdate:getReadyVersion"),
+    onReady: (callback) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        version: string,
+      ) => callback(version)
+
+      ipcRenderer.on("selfUpdate:ready", listener)
+
+      return () => {
+        ipcRenderer.removeListener(
+          "selfUpdate:ready",
+          listener,
+        )
+      }
+    },
+    restartToUpdate: (layout) =>
+      ipcRenderer.invoke(
+        "selfUpdate:restartToUpdate",
+        layout,
+      ),
+  },
   // In fake mode the delete is virtual (mutates the in-memory tree, never the
   // disk and never the trash); otherwise it goes to main's trash/rm handler.
   deleteFilePath: fakeFileSystem

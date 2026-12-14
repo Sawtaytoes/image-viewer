@@ -347,6 +347,53 @@ describe("the saved queue slot", () => {
   })
 })
 
+describe("selfUpdate one-shot restore", () => {
+  const restorePath = () =>
+    path.join(userDataPath, "update-restore.json")
+
+  test("reports null when no update is ready and refuses to restart", async () => {
+    await expect(
+      invoke("selfUpdate:getReadyVersion"),
+    ).resolves.toBeNull()
+    await expect(
+      invoke("selfUpdate:restartToUpdate", {}),
+    ).resolves.toBe(false)
+  })
+
+  test("consumes update-restore.json once, restores queue and positions, and deletes the file", async () => {
+    const folder = {
+      id: "f1",
+      name: "a",
+      path: "/photos/a",
+    }
+
+    const slot: SavedQueue = {
+      activePaneIndex: 0,
+      folders: [folder],
+      lastIndexByPath: { "/photos/a": 4 },
+      panes: [{ currentIndex: 4, folderPath: "/photos/a" }],
+    }
+
+    fs.writeFileSync(restorePath(), JSON.stringify(slot))
+
+    await expect(
+      invoke("selfUpdate:consumeRestore"),
+    ).resolves.toEqual(slot)
+    expect(fs.existsSync(restorePath())).toBe(false)
+    await expect(invoke("queue:get")).resolves.toEqual([
+      folder,
+    ])
+    await expect(
+      invoke("get-folder-last-index", "/photos/a"),
+    ).resolves.toBe(4)
+
+    // Second consume sees nothing.
+    await expect(
+      invoke("selfUpdate:consumeRestore"),
+    ).resolves.toBeNull()
+  })
+})
+
 describe("delete:summarize", () => {
   test("counts the files, folders, and bytes a delete would remove", async () => {
     writeFile("album/one.jpg", "12345")

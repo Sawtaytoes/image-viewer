@@ -55,8 +55,13 @@ export interface WorkspaceContextValue {
   loadQueue: () => void
   panes: Pane[]
   queuedFolders: QueuedFolder[]
+  // Version of a staged update ready to install, or null.
+  readyUpdateVersion: string | null
   removeFolder: (folderId: string) => void
   removePane: (paneId: string) => void
+  // Save a one-shot restore snapshot of the current queue and layout, then
+  // restart into the staged update.
+  restartToUpdate: () => Promise<boolean>
   saveQueue: () => Promise<boolean>
   setActivePaneId: (paneId: string | null) => void
   setPaneIndex: (paneId: string, index: number) => void
@@ -94,8 +99,10 @@ export const defaultWorkspaceContextValue: WorkspaceContextValue =
     loadQueue: () => {},
     panes: [],
     queuedFolders: [],
+    readyUpdateVersion: null,
     removeFolder: () => {},
     removePane: () => {},
+    restartToUpdate: () => Promise.resolve(false),
     saveQueue: () => Promise.resolve(false),
     setActivePaneId: () => {},
     setPaneIndex: () => {},

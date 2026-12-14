@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Type:** Feature
 - **Supersedes:** —
-- **Superseded by:** —
+- **Superseded by:** [2026-12-13 — Title bar offers Restart to update with one-shot queue restore](2026-12-13-title-bar-offers-restart-to-update-with-queue-restore.md) (point 2 only)
 - **Date:** 2026-11-28
 - **Source:** Owner request, 2026-11-28.
 

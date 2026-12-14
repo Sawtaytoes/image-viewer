@@ -205,6 +205,11 @@ const WorkspaceProvider = ({
   // `queue:savedChanged` broadcast (a save in any window lights it up in all).
   const [hasSavedQueue, setHasSavedQueue] = useState(false)
 
+  // Version of a staged update ready to install, so the title bar can show a
+  // "Restart to update" button.
+  const [readyUpdateVersion, setReadyUpdateVersion] =
+    useState<string | null>(null)
+
   useEffect(() => {
     let isMounted = true
 
@@ -222,10 +227,51 @@ const WorkspaceProvider = ({
       },
     )
 
+    const selfUpdateApi = window.api.selfUpdate
+
+    if (selfUpdateApi) {
+      Promise.resolve(selfUpdateApi.getReadyVersion()).then(
+        (version) => {
+          if (isMounted) {
+            setReadyUpdateVersion(version)
+          }
+        },
+      )
+
+      Promise.resolve(selfUpdateApi.consumeRestore()).then(
+        (saved) => {
+          if (!isMounted || !saved) {
+            return
+          }
+
+          if (saved.panes.length > 0) {
+            setWorkspace((previousWorkspace) => ({
+              ...previousWorkspace,
+              ...restoreSavedPanes(saved),
+              queuedFolders: saved.folders,
+            }))
+          } else if (saved.folders.length > 0) {
+            setWorkspace((previousWorkspace) => ({
+              ...previousWorkspace,
+              queuedFolders: saved.folders,
+            }))
+          }
+        },
+      )
+    }
+
+    const unsubscribeUpdateReady = selfUpdateApi
+      ? selfUpdateApi.onReady((version) => {
+          setReadyUpdateVersion(version)
+        })
+      : () => {}
+
     return () => {
       isMounted = false
 
       unsubscribe()
+
+      unsubscribeUpdateReady()
     }
   }, [])
 
@@ -690,6 +736,31 @@ const WorkspaceProvider = ({
     )
   }, [])
 
+  const restartToUpdate = useCallback(() => {
+    const selfUpdateApi = window.api.selfUpdate
+
+    if (!selfUpdateApi) {
+      return Promise.resolve(false)
+    }
+
+    const currentWorkspace = workspaceRef.current
+
+    return Promise.all(
+      currentWorkspace.queuedFolders.map((folder) =>
+        Promise.resolve(
+          window.api.getFolderLastIndex(folder.path),
+        ),
+      ),
+    ).then((storedIndexes) =>
+      selfUpdateApi.restartToUpdate(
+        buildSavedQueueLayout(
+          currentWorkspace,
+          storedIndexes,
+        ),
+      ),
+    )
+  }, [])
+
   // Replace the live queue with the saved slot. Main swaps `queuedFolders`,
   // puts the saved positions back in the shared "where I left off" store, and
   // broadcasts `queue:changed`, so every window's mirror reconciles to the
@@ -894,8 +965,10 @@ const WorkspaceProvider = ({
         loadQueue,
         panes: workspace.panes,
         queuedFolders: workspace.queuedFolders,
+        readyUpdateVersion,
         removeFolder,
         removePane,
+        restartToUpdate,
         saveQueue,
         setActivePaneId,
         setPaneIndex,
@@ -914,8 +987,10 @@ const WorkspaceProvider = ({
         hasSavedQueue,
         isChromeRevealSuppressed,
         loadQueue,
+        readyUpdateVersion,
         removeFolder,
         removePane,
+        restartToUpdate,
         saveQueue,
         setActivePaneId,
         setPaneIndex,

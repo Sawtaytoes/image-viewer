@@ -93,6 +93,8 @@ const TitleBar = () => {
     loadQueue,
     panes,
     queuedFolders,
+    readyUpdateVersion,
+    restartToUpdate,
     saveQueue,
   } = useContext(WorkspaceContext)
 
@@ -147,11 +149,13 @@ const TitleBar = () => {
   // one action that needs a saved slot but not a live queue — the way to reset a
   // stale save without loading it first.
   const isDeleteSavedShown = hasSavedQueue
+  const isUpdateReadyShown = Boolean(readyUpdateVersion)
   const isAnyActionShown =
     isLoadShown ||
     isSaveForLaterShown ||
     isCloseShown ||
-    isDeleteSavedShown
+    isDeleteSavedShown ||
+    isUpdateReadyShown
 
   // "Save for later": snapshot the queue, then clear it once the write lands, so
   // the saved slot is guaranteed on disk before the live queue empties.
@@ -266,6 +270,20 @@ const TitleBar = () => {
             type="button"
           >
             Delete saved
+          </button>
+        </Tooltip>
+      )}
+
+      {isUpdateReadyShown && (
+        <Tooltip
+          label={`Restart to update to ${readyUpdateVersion} and restore your current queue`}
+        >
+          <button
+            className={buttonClassName}
+            onClick={restartToUpdate}
+            type="button"
+          >
+            Restart to update
           </button>
         </Tooltip>
       )}

@@ -291,3 +291,36 @@ describe("TitleBar 'Delete saved'", () => {
     ).not.toBeInTheDocument()
   })
 })
+
+describe("TitleBar 'Restart to update'", () => {
+  test("shows the button when an update is ready and restarts on click", () => {
+    const restartToUpdate = vi.fn(() =>
+      Promise.resolve(true),
+    )
+
+    renderTitleBarWithWorkspace({
+      readyUpdateVersion: "2.17.4",
+      restartToUpdate,
+    })
+
+    const restartButton = screen.getByRole("button", {
+      name: "Restart to update",
+    })
+
+    fireEvent.click(restartButton)
+
+    expect(restartToUpdate).toHaveBeenCalledTimes(1)
+  })
+
+  test("hides the button when no update is ready", () => {
+    renderTitleBarWithWorkspace({
+      readyUpdateVersion: null,
+    })
+
+    expect(
+      screen.queryByRole("button", {
+        name: "Restart to update",
+      }),
+    ).not.toBeInTheDocument()
+  })
+})

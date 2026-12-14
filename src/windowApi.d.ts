@@ -112,6 +112,22 @@ declare global {
         // window's columns and every queued folder's last-viewed image.
         save: (layout: SavedQueueLayout) => Promise<boolean>
       }
+      selfUpdate: {
+        // Consume the one-shot restore snapshot saved right before an
+        // in-app update restart, or null if none is pending.
+        consumeRestore: () => Promise<SavedQueue | null>
+        // Version of a staged update ready to install, or null.
+        getReadyVersion: () => Promise<string | null>
+        // Fires when a downloaded update is staged and ready to install.
+        onReady: (
+          callback: (version: string) => void,
+        ) => () => void
+        // Save a one-shot restore snapshot of the current queue and layout,
+        // then quit and install the staged update.
+        restartToUpdate: (
+          layout: SavedQueueLayout,
+        ) => Promise<boolean>
+      }
       // Trash a file or folder, or delete it permanently when the trash
       // refuses it (resolves to whether it was removed). The app's own delete
       // buttons use `deleteItems`, which reports progress and can stop.
