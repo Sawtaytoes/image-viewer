@@ -99,6 +99,12 @@ const api: Window["api"] = {
       mimeType: "image/png",
     }),
   searchFolders: () => Promise.resolve([]),
+  selfUpdate: {
+    consumeRestore: () => Promise.resolve(null),
+    getReadyVersion: () => Promise.resolve(null),
+    onReady: () => () => {},
+    restartToUpdate: () => Promise.resolve(false),
+  },
   setFolderLastIndex: () => {},
   stopIdentifyDisplay: () => {},
   statPath: () => ({
