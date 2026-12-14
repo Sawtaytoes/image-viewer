@@ -569,6 +569,121 @@ ipcMain.handle("queue:clearSaved", () => {
   broadcastSavedQueueState()
 })
 
+// One-shot restore snapshot written right before an in-app update restart,
+// distinct from `saved-queue.json` so the user's manual "Save for later" slot
+// is never overwritten.
+const updateRestoreFilePath = () =>
+  path.join(app.getPath("userData"), "update-restore.json")
+
+let readyUpdateVersion: string | null =
+  isFakeFileSystem &&
+  process.env.IMAGE_VIEWER_FAKE_UPDATE_VERSION
+    ? process.env.IMAGE_VIEWER_FAKE_UPDATE_VERSION
+    : null
+
+const broadcastUpdateReady = (version: string) => {
+  for (const browserWindow of BrowserWindow.getAllWindows()) {
+    browserWindow.webContents.send(
+      "selfUpdate:ready",
+      version,
+    )
+  }
+}
+
+ipcMain.handle(
+  "selfUpdate:getReadyVersion",
+  () => readyUpdateVersion,
+)
+
+ipcMain.handle(
+  "selfUpdate:restartToUpdate",
+  (_event, layout: Partial<SavedQueueLayout> = {}) => {
+    if (!readyUpdateVersion) {
+      return false
+    }
+
+    const snapshot = normalizeSavedQueue({
+      ...layout,
+      folders: queuedFolders,
+    })
+
+    if (
+      snapshot &&
+      (snapshot.folders.length > 0 ||
+        snapshot.panes.length > 0)
+    ) {
+      try {
+        fs.writeFileSync(
+          updateRestoreFilePath(),
+          JSON.stringify(snapshot),
+        )
+      } catch {
+        // Proceed with the update even if the restore snapshot could not be written.
+      }
+    } else {
+      try {
+        fs.rmSync(updateRestoreFilePath(), { force: true })
+      } catch {
+        // Best-effort cleanup of any stale restore file.
+      }
+    }
+
+    try {
+      autoUpdater.quitAndInstall()
+
+      return true
+    } catch {
+      try {
+        fs.rmSync(updateRestoreFilePath(), { force: true })
+      } catch {
+        // Best-effort cleanup.
+      }
+
+      return false
+    }
+  },
+)
+
+ipcMain.handle("selfUpdate:consumeRestore", () => {
+  const restorePath = updateRestoreFilePath()
+
+  if (!fs.existsSync(restorePath)) {
+    return null
+  }
+
+  let saved = null
+
+  try {
+    saved = normalizeSavedQueue(
+      JSON.parse(fs.readFileSync(restorePath, "utf8")),
+    )
+  } catch {
+    // Corrupt or unreadable restore file; clean it up below.
+  }
+
+  try {
+    fs.rmSync(restorePath, { force: true })
+  } catch {
+    // Best-effort cleanup.
+  }
+
+  if (!saved) {
+    return null
+  }
+
+  for (const [folderPath, index] of Object.entries(
+    saved.lastIndexByPath,
+  )) {
+    folderLastIndexByPath.set(folderPath, index)
+  }
+
+  queuedFolders = saved.folders
+
+  broadcastQueue()
+
+  return saved
+})
+
 // A new window hydrates its mirror from this.
 ipcMain.handle("queue:get", () => queuedFolders)
 
@@ -1165,9 +1280,10 @@ app.whenReady().then(() => {
   })
 
   // A Windows install made by Setup.exe downloads each new `v*` GitHub
-  // release and runs it from the next start. Elsewhere this fetches nothing;
-  // see docs/decisions/2026-11-28-the-app-updates-itself-and-the-update-runs-from-the-next-start.md.
-  startSelfUpdate({
+  // release and stages it for the next start, or for an in-app "Restart to
+  // update" click. Elsewhere this fetches nothing; see
+  // docs/decisions/2026-11-28-the-app-updates-itself-and-the-update-runs-from-the-next-start.md.
+  const selfUpdate = startSelfUpdate({
     app,
     autoUpdater,
     owner: "Sawtaytoes",
@@ -1175,6 +1291,16 @@ app.whenReady().then(() => {
     // `MakerSquirrel`'s `name` in forge.config.ts.
     squirrelPackageId: "image_viewer",
     tagPrefix: "v",
+  })
+
+  autoUpdater.on("update-downloaded", () => {
+    const state = selfUpdate.getState()
+
+    if (state.kind === "ready") {
+      readyUpdateVersion = state.version
+
+      broadcastUpdateReady(state.version)
+    }
   })
 })
 

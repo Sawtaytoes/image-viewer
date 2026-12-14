@@ -632,6 +632,12 @@ export const installBrowserApi = (): void => {
           return saved
         }),
     },
+    selfUpdate: {
+      consumeRestore: () => Promise.resolve(null),
+      getReadyVersion: () => Promise.resolve(null),
+      onReady: () => () => {},
+      restartToUpdate: () => Promise.resolve(false),
+    },
     stopIdentifyDisplay: () => {},
   }
 
