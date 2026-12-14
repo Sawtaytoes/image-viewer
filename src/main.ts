@@ -19,6 +19,10 @@ import {
 import started from "electron-squirrel-startup"
 
 import {
+  readJsonFile,
+  writeJsonFileAtomically,
+} from "./atomicJsonFile"
+import {
   runDeleteJob,
   summarizeDeleteTargets,
 } from "./deleting/deleteItems"
@@ -499,14 +503,12 @@ ipcMain.handle(
   "queue:save",
   (_event, layout: Partial<SavedQueueLayout> = {}) => {
     try {
-      fs.writeFileSync(
+      writeJsonFileAtomically(
         savedQueueFilePath(),
-        JSON.stringify(
-          normalizeSavedQueue({
-            ...layout,
-            folders: queuedFolders,
-          }),
-        ),
+        normalizeSavedQueue({
+          ...layout,
+          folders: queuedFolders,
+        }),
       )
 
       broadcastSavedQueueState()
@@ -525,21 +527,22 @@ ipcMain.handle(
 // so the loading window can rebuild its columns, or null when there is no
 // readable slot (the live queue is then left as it was).
 ipcMain.handle("queue:load", () => {
-  let saved = null
+  const result = readJsonFile({
+    filePath: savedQueueFilePath(),
+    parse: normalizeSavedQueue,
+  })
 
-  try {
-    saved = normalizeSavedQueue(
-      JSON.parse(
-        fs.readFileSync(savedQueueFilePath(), "utf8"),
-      ),
-    )
-  } catch {
-    // No slot yet, or unreadable/corrupt.
-  }
+  if (result.status === "corrupt") {
+    broadcastSavedQueueState()
 
-  if (!saved) {
     return null
   }
+
+  if (result.status !== "ok") {
+    return null
+  }
+
+  const saved = result.value
 
   for (const [folderPath, index] of Object.entries(
     saved.lastIndexByPath,
@@ -613,9 +616,9 @@ ipcMain.handle(
         snapshot.panes.length > 0)
     ) {
       try {
-        fs.writeFileSync(
+        writeJsonFileAtomically(
           updateRestoreFilePath(),
-          JSON.stringify(snapshot),
+          snapshot,
         )
       } catch {
         // Proceed with the update even if the restore snapshot could not be written.
@@ -646,19 +649,13 @@ ipcMain.handle(
 
 ipcMain.handle("selfUpdate:consumeRestore", () => {
   const restorePath = updateRestoreFilePath()
+  const result = readJsonFile({
+    filePath: restorePath,
+    parse: normalizeSavedQueue,
+  })
 
-  if (!fs.existsSync(restorePath)) {
+  if (result.status !== "ok") {
     return null
-  }
-
-  let saved = null
-
-  try {
-    saved = normalizeSavedQueue(
-      JSON.parse(fs.readFileSync(restorePath, "utf8")),
-    )
-  } catch {
-    // Corrupt or unreadable restore file; clean it up below.
   }
 
   try {
@@ -667,9 +664,7 @@ ipcMain.handle("selfUpdate:consumeRestore", () => {
     // Best-effort cleanup.
   }
 
-  if (!saved) {
-    return null
-  }
+  const saved = result.value
 
   for (const [folderPath, index] of Object.entries(
     saved.lastIndexByPath,
