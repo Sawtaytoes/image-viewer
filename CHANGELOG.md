@@ -1,3 +1,10 @@
+# [2.18.0](https://github.com/Sawtaytoes/image-viewer/compare/v2.17.4...v2.18.0) (2026-12-14)
+
+
+### Features
+
+* **update:** add Restart to update button with one-shot queue restore ([#70](https://github.com/Sawtaytoes/image-viewer/issues/70)) ([6e26306](https://github.com/Sawtaytoes/image-viewer/commit/6e263064ae426f7c365b7a8e395bf5969fae9485))
+
 ## [2.17.4](https://github.com/Sawtaytoes/image-viewer/compare/v2.17.3...v2.17.4) (2026-12-08)
 
 
