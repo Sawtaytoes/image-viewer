@@ -647,12 +647,33 @@ ipcMain.handle(
   },
 )
 
+// Every window asks for the restore when it mounts, so only the first ask in
+// a run may apply it. A later window would otherwise replace the live queue
+// with the snapshot from before the update.
+let hasConsumedRestore = false
+
 ipcMain.handle("selfUpdate:consumeRestore", () => {
+  if (hasConsumedRestore) {
+    return null
+  }
+
+  hasConsumedRestore = true
+
   const restorePath = updateRestoreFilePath()
   const result = readJsonFile({
     filePath: restorePath,
     parse: normalizeSavedQueue,
   })
+
+  if (result.status === "error") {
+    // Unreadable right now; remove it so a later run cannot apply a stale
+    // snapshot either.
+    try {
+      fs.rmSync(restorePath, { force: true })
+    } catch {
+      // Best-effort cleanup.
+    }
+  }
 
   if (result.status !== "ok") {
     return null

@@ -367,13 +367,12 @@ describe("the saved queue slot", () => {
     )
 
     await invoke("queue:add", folders[1])
-    vi.spyOn(fs, "renameSync").mockImplementationOnce(
-      () => {
-        throw Object.assign(new Error("EPERM"), {
-          code: "EPERM",
-        })
-      },
-    )
+    // Every attempt fails, so the Windows retries give up too.
+    vi.spyOn(fs, "renameSync").mockImplementation(() => {
+      throw Object.assign(new Error("EPERM"), {
+        code: "EPERM",
+      })
+    })
 
     await expect(invoke("queue:save", {})).resolves.toBe(
       false,
@@ -474,6 +473,87 @@ describe("selfUpdate one-shot restore", () => {
     await expect(
       invoke("selfUpdate:consumeRestore"),
     ).resolves.toBeNull()
+  })
+
+  test("removes update-restore.json after a failed read so a later window cannot replace the live queue with it", async () => {
+    const staleFolder = {
+      id: "stale",
+      name: "Stale",
+      path: "/photos/Stale",
+    }
+
+    fs.writeFileSync(
+      restorePath(),
+      JSON.stringify({ folders: [staleFolder] }),
+    )
+
+    vi.spyOn(fs, "readFileSync").mockImplementationOnce(
+      () => {
+        throw Object.assign(new Error("EBUSY"), {
+          code: "EBUSY",
+        })
+      },
+    )
+
+    await expect(
+      invoke("selfUpdate:consumeRestore"),
+    ).resolves.toBeNull()
+    expect(fs.existsSync(restorePath())).toBe(false)
+
+    const liveFolder = {
+      id: "live",
+      name: "Live",
+      path: "/photos/Live",
+    }
+
+    await invoke("queue:add", liveFolder)
+
+    await expect(
+      invoke("selfUpdate:consumeRestore"),
+    ).resolves.toBeNull()
+    await expect(invoke("queue:get")).resolves.toEqual([
+      liveFolder,
+    ])
+  })
+
+  test("applies the restore at most once per run, even when the file could not be removed", async () => {
+    const restoredFolder = {
+      id: "restored",
+      name: "Restored",
+      path: "/photos/Restored",
+    }
+
+    fs.writeFileSync(
+      restorePath(),
+      JSON.stringify({ folders: [restoredFolder] }),
+    )
+
+    vi.spyOn(fs, "rmSync").mockImplementationOnce(() => {
+      throw Object.assign(new Error("EBUSY"), {
+        code: "EBUSY",
+      })
+    })
+
+    await expect(
+      invoke("selfUpdate:consumeRestore"),
+    ).resolves.toMatchObject({ folders: [restoredFolder] })
+    expect(fs.existsSync(restorePath())).toBe(true)
+
+    const liveFolder = {
+      id: "live",
+      name: "Live",
+      path: "/photos/Live",
+    }
+
+    await invoke("queue:add", liveFolder)
+
+    await expect(
+      invoke("selfUpdate:consumeRestore"),
+    ).resolves.toBeNull()
+    await expect(invoke("queue:get")).resolves.toEqual([
+      restoredFolder,
+      liveFolder,
+    ])
   })
 
   test("writes update-restore.json atomically before restarting to install an update", async () => {

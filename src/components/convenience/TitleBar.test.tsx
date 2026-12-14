@@ -263,6 +263,52 @@ const renderTitleBarWithWorkspace = (
     </WorkspaceContext.Provider>,
   )
 
+describe("TitleBar 'Save for later'", () => {
+  const queuedFolders = [
+    { id: "f1", name: "Trip", path: "/photos/Trip" },
+  ]
+
+  test("clears the live queue once the save lands", async () => {
+    const clearQueue = vi.fn()
+
+    renderTitleBarWithWorkspace({
+      clearQueue,
+      queuedFolders,
+      saveQueue: () => Promise.resolve(true),
+    })
+
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Save for later",
+        }),
+      )
+    })
+
+    expect(clearQueue).toHaveBeenCalledTimes(1)
+  })
+
+  test("keeps the live queue when the save fails, since nothing else holds it", async () => {
+    const clearQueue = vi.fn()
+
+    renderTitleBarWithWorkspace({
+      clearQueue,
+      queuedFolders,
+      saveQueue: () => Promise.resolve(false),
+    })
+
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Save for later",
+        }),
+      )
+    })
+
+    expect(clearQueue).not.toHaveBeenCalled()
+  })
+})
+
 describe("TitleBar 'Delete saved'", () => {
   test("shows the button when a saved queue exists and clears the saved slot on click", () => {
     const clearSavedQueue = vi.fn()

@@ -158,9 +158,14 @@ const TitleBar = () => {
     isUpdateReadyShown
 
   // "Save for later": snapshot the queue, then clear it once the write lands, so
-  // the saved slot is guaranteed on disk before the live queue empties.
+  // the saved slot is guaranteed on disk before the live queue empties. A
+  // failed save keeps the live queue, since nothing else holds it.
   const saveAndCloseQueue = useCallback(() => {
-    saveQueue().then(clearQueue)
+    saveQueue().then((isSaved) => {
+      if (isSaved) {
+        clearQueue()
+      }
+    })
   }, [clearQueue, saveQueue])
 
   // Pinned open (windowed and the fullscreen file browser), with a gutter

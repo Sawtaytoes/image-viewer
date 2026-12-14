@@ -49,6 +49,59 @@ const moveCorruptFileAside = (
   }
 }
 
+// On Windows, antivirus or the search indexer can briefly hold a file that was
+// just written, and the rename then fails with EPERM, EACCES, or EBUSY. A few
+// short retries ride that out without blocking the main process for long.
+const RENAME_RETRY_DELAYS_MS = [20, 40, 80, 160]
+
+const RETRYABLE_RENAME_ERROR_CODES = new Set([
+  "EACCES",
+  "EBUSY",
+  "EPERM",
+])
+
+const isRetryableRenameError = (error: unknown) =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  RETRYABLE_RENAME_ERROR_CODES.has(
+    String((error as NodeJS.ErrnoException).code),
+  )
+
+const sleepSync = (delayMs: number) => {
+  Atomics.wait(
+    new Int32Array(new SharedArrayBuffer(4)),
+    0,
+    0,
+    delayMs,
+  )
+}
+
+const renameReplacingFile = (
+  fromPath: string,
+  toPath: string,
+  platform: NodeJS.Platform,
+) => {
+  const retryDelaysMs =
+    platform === "win32" ? RENAME_RETRY_DELAYS_MS : []
+
+  for (const delayMs of retryDelaysMs) {
+    try {
+      fs.renameSync(fromPath, toPath)
+
+      return
+    } catch (error) {
+      if (!isRetryableRenameError(error)) {
+        throw error
+      }
+    }
+
+    sleepSync(delayMs)
+  }
+
+  fs.renameSync(fromPath, toPath)
+}
+
 // Write JSON to a unique sibling temporary file, flush it to disk, close it,
 // and rename it over the target. Keeping the temporary file in the same
 // directory keeps the rename on one filesystem so a crash or power loss
@@ -57,6 +110,9 @@ const moveCorruptFileAside = (
 export const writeJsonFileAtomically = (
   filePath: string,
   value: unknown,
+  {
+    platform = process.platform,
+  }: { platform?: NodeJS.Platform } = {},
 ) => {
   const serialized = JSON.stringify(value)
 
@@ -80,7 +136,11 @@ export const writeJsonFileAtomically = (
     fs.closeSync(fileDescriptor)
     fileDescriptor = null
 
-    fs.renameSync(temporaryFilePath, filePath)
+    renameReplacingFile(
+      temporaryFilePath,
+      filePath,
+      platform,
+    )
   } catch (error) {
     if (fileDescriptor !== null) {
       try {

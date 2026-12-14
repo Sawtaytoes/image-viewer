@@ -175,14 +175,96 @@ describe("writeJsonFileAtomically", () => {
     )
 
     expect(() => {
-      writeJsonFileAtomically(filePath, {
-        preserved: false,
-      })
+      writeJsonFileAtomically(
+        filePath,
+        { preserved: false },
+        { platform: "linux" },
+      )
     }).toThrow("EPERM")
     expect(fs.readFileSync(filePath, "utf8")).toBe(original)
     expect(fs.readdirSync(workPath)).toEqual([
       "saved-queue.json",
     ])
+  })
+
+  test("retries a rename that Windows refuses while another handle holds the file", () => {
+    const filePath = path.join(workPath, "saved-queue.json")
+
+    fs.writeFileSync(filePath, JSON.stringify({ step: 1 }))
+
+    const renameSpy = vi.spyOn(fs, "renameSync")
+
+    for (const code of ["EBUSY", "EPERM", "EACCES"]) {
+      renameSpy.mockImplementationOnce(() => {
+        throw Object.assign(new Error(code), { code })
+      })
+    }
+
+    writeJsonFileAtomically(
+      filePath,
+      { step: 2 },
+      { platform: "win32" },
+    )
+
+    expect(renameSpy).toHaveBeenCalledTimes(4)
+    expect(
+      JSON.parse(fs.readFileSync(filePath, "utf8")),
+    ).toEqual({ step: 2 })
+    expect(fs.readdirSync(workPath)).toEqual([
+      "saved-queue.json",
+    ])
+  })
+
+  test("gives up on Windows after the last retry, keeps the previous file, and removes the temp file", () => {
+    const filePath = path.join(workPath, "saved-queue.json")
+    const original = JSON.stringify({ preserved: true })
+
+    fs.writeFileSync(filePath, original)
+
+    const renameSpy = vi
+      .spyOn(fs, "renameSync")
+      .mockImplementation(() => {
+        throw Object.assign(new Error("EBUSY"), {
+          code: "EBUSY",
+        })
+      })
+
+    expect(() => {
+      writeJsonFileAtomically(
+        filePath,
+        { preserved: false },
+        { platform: "win32" },
+      )
+    }).toThrow("EBUSY")
+    expect(renameSpy).toHaveBeenCalledTimes(5)
+
+    renameSpy.mockRestore()
+
+    expect(fs.readFileSync(filePath, "utf8")).toBe(original)
+    expect(fs.readdirSync(workPath)).toEqual([
+      "saved-queue.json",
+    ])
+  })
+
+  test("does not retry a rename error that waiting cannot fix", () => {
+    const filePath = path.join(workPath, "saved-queue.json")
+
+    const renameSpy = vi
+      .spyOn(fs, "renameSync")
+      .mockImplementation(() => {
+        throw Object.assign(new Error("ENOSPC"), {
+          code: "ENOSPC",
+        })
+      })
+
+    expect(() => {
+      writeJsonFileAtomically(
+        filePath,
+        { step: 1 },
+        { platform: "win32" },
+      )
+    }).toThrow("ENOSPC")
+    expect(renameSpy).toHaveBeenCalledTimes(1)
   })
 
   test("fails when the parent directory does not exist", () => {
