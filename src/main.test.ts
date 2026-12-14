@@ -35,6 +35,7 @@ const electron = vi.hoisted(() => ({
   handlers: new Map<string, IpcHandler>(),
   listeners: new Map<string, IpcHandler>(),
   paths: new Map<string, string>(),
+  quitAndInstall: vi.fn(),
   trashItem: vi.fn<(filePath: string) => Promise<void>>(),
   windows: [] as {
     isDestroyed: () => boolean
@@ -59,7 +60,9 @@ vi.mock("electron", () => ({
     whenReady: () => new Promise(() => {}),
   },
   // `startSelfUpdate` runs after `whenReady`, which never resolves here.
-  autoUpdater: {},
+  autoUpdater: {
+    quitAndInstall: electron.quitAndInstall,
+  },
   BrowserWindow: {
     fromWebContents: () => null,
     getAllWindows: () => electron.windows,
@@ -178,6 +181,7 @@ beforeEach(async () => {
   electron.paths.clear()
   electron.paths.set("appData", workPath)
   electron.paths.set("home", workPath)
+  electron.quitAndInstall.mockReset()
   electron.trashItem.mockReset()
   electron.fork.mockReset()
 
@@ -198,6 +202,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  vi.unstubAllEnvs()
   vi.restoreAllMocks()
   fs.rmSync(workPath, { force: true, recursive: true })
 })
@@ -321,13 +326,63 @@ describe("the saved queue slot", () => {
     })
   })
 
-  test("keeps the live queue when the slot is corrupt", async () => {
+  test("keeps the live queue and preserves a corrupt backup when the slot is corrupt", async () => {
     await invoke("queue:add", folders[0])
     fs.writeFileSync(savedQueuePath(), "{ not json")
 
     await expect(invoke("queue:load")).resolves.toBeNull()
     await expect(invoke("queue:get")).resolves.toEqual([
       folders[0],
+    ])
+    expect(fs.existsSync(savedQueuePath())).toBe(false)
+    expect(sender.send).toHaveBeenCalledWith(
+      "queue:savedChanged",
+      false,
+    )
+
+    const backupFiles = fs
+      .readdirSync(userDataPath)
+      .filter((name) =>
+        name.startsWith("saved-queue.json.corrupt-"),
+      )
+
+    expect(backupFiles).toHaveLength(1)
+    expect(
+      fs.readFileSync(
+        path.join(userDataPath, backupFiles[0] ?? ""),
+        "utf8",
+      ),
+    ).toBe("{ not json")
+  })
+
+  test("keeps the previous saved slot intact if replacing it fails", async () => {
+    await invoke("queue:add", folders[0])
+    await expect(invoke("queue:save", {})).resolves.toBe(
+      true,
+    )
+
+    const originalContents = fs.readFileSync(
+      savedQueuePath(),
+      "utf8",
+    )
+
+    await invoke("queue:add", folders[1])
+    vi.spyOn(fs, "renameSync").mockImplementationOnce(
+      () => {
+        throw Object.assign(new Error("EPERM"), {
+          code: "EPERM",
+        })
+      },
+    )
+
+    await expect(invoke("queue:save", {})).resolves.toBe(
+      false,
+    )
+    expect(fs.readFileSync(savedQueuePath(), "utf8")).toBe(
+      originalContents,
+    )
+    expect(fs.readdirSync(userDataPath)).toEqual([
+      "saved-queue.json",
     ])
   })
 
@@ -391,6 +446,80 @@ describe("selfUpdate one-shot restore", () => {
     await expect(
       invoke("selfUpdate:consumeRestore"),
     ).resolves.toBeNull()
+  })
+
+  test("preserves a corrupt update-restore.json as a backup instead of deleting it", async () => {
+    fs.writeFileSync(restorePath(), "{ not json")
+
+    await expect(
+      invoke("selfUpdate:consumeRestore"),
+    ).resolves.toBeNull()
+    expect(fs.existsSync(restorePath())).toBe(false)
+
+    const backupFiles = fs
+      .readdirSync(userDataPath)
+      .filter((name) =>
+        name.startsWith("update-restore.json.corrupt-"),
+      )
+
+    expect(backupFiles).toHaveLength(1)
+    expect(
+      fs.readFileSync(
+        path.join(userDataPath, backupFiles[0] ?? ""),
+        "utf8",
+      ),
+    ).toBe("{ not json")
+
+    // Second consume sees nothing.
+    await expect(
+      invoke("selfUpdate:consumeRestore"),
+    ).resolves.toBeNull()
+  })
+
+  test("writes update-restore.json atomically before restarting to install an update", async () => {
+    vi.stubEnv("IMAGE_VIEWER_FAKE_FS", "1")
+    vi.stubEnv("IMAGE_VIEWER_FAKE_UPDATE_VERSION", "9.9.9")
+
+    electron.handlers.clear()
+    electron.listeners.clear()
+    vi.resetModules()
+    await import("./main")
+
+    const folder = {
+      id: "f1",
+      name: "Trip",
+      path: "/photos/Trip",
+    }
+
+    await invoke("queue:add", folder)
+
+    const renameSpy = vi.spyOn(fs, "renameSync")
+
+    await expect(
+      invoke("selfUpdate:restartToUpdate", {
+        activePaneIndex: 0,
+        lastIndexByPath: { "/photos/Trip": 2 },
+        panes: [
+          { currentIndex: 2, folderPath: "/photos/Trip" },
+        ],
+      }),
+    ).resolves.toBe(true)
+
+    expect(electron.quitAndInstall).toHaveBeenCalledTimes(1)
+    expect(renameSpy).toHaveBeenCalledTimes(1)
+    expect(
+      JSON.parse(fs.readFileSync(restorePath(), "utf8")),
+    ).toEqual({
+      activePaneIndex: 0,
+      folders: [folder],
+      lastIndexByPath: { "/photos/Trip": 2 },
+      panes: [
+        { currentIndex: 2, folderPath: "/photos/Trip" },
+      ],
+    })
+    expect(fs.readdirSync(userDataPath)).toEqual([
+      "update-restore.json",
+    ])
   })
 })
 
