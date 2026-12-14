@@ -33,3 +33,12 @@ button in the title bar over an automatic idle restart.
 - Gives the owner a visible signal that an update is staged and ready.
 - Lets them apply an update immediately without losing their current queue, open columns,
   or reading positions, and without overwriting their manual "Save for later" slot.
+
+## Evidence
+
+- Owner request, 2026-12-13, choosing a "Restart to update" button in the title bar over an
+  automatic idle restart.
+- `src/main.test.ts` covers `selfUpdate:getReadyVersion`, `selfUpdate:restartToUpdate`, and
+  one-shot `selfUpdate:consumeRestore` cleanup.
+- `src/components/convenience/TitleBar.test.tsx` covers rendering and clicking the
+  "Restart to update" button.
