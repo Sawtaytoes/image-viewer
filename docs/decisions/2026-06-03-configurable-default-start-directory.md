@@ -10,7 +10,7 @@
 
 ## Context
 
-This record predates the current template. The request behind it is quoted under Evidence.
+This record predates the current template. Evidence names the commit and the hardcoded paths it replaced.
 
 ## Decision (the rule)
 

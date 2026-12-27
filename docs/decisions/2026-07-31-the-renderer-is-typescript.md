@@ -3,8 +3,8 @@
 - **Status:** Locked
 - **Date:** 2026-07-31
 - **Type:** Product decision
-- **Supersedes:** —
-- **Superseded by:** —
+- **Supersedes:** [[2026-06-02-typescript-tooling-now-convert-later]] and [[2026-06-02-jsx-files-use-jsx-extension]]
+- **Superseded by:** in part, [[2026-11-13-main-and-preload-are-typescript]] — only the `main.js` and `preload.js` exception
 - **Deciders:** Kevin (owner) + agent
 - **Source:** charcuterie milestone M6c, branch `feat/m6c-typescript-tailwind`. Completes [[2026-06-02-typescript-tooling-now-convert-later]], which deferred exactly this.
 
