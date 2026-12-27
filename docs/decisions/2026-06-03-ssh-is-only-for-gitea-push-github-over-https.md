@@ -3,7 +3,7 @@
 - **Status:** Locked
 - **Date:** 2026-06-03
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (495afc3e, 77f75e91)
+- **Source:** private chats (their IDs are kept in the private project notes)
 
 ## Decision (the rule)
 
@@ -23,4 +23,4 @@ When pushing, push to both Gitea and GitHub. Use SSH only for the Gitea remote; 
 
 ## Evidence
 
-"Push GitHub too. My SSH thing is only for Gitea, not GitHub." — chat (495afc3e, 77f75e91)
+"Push GitHub too. My SSH thing is only for Gitea, not GitHub." — private chats (their IDs are kept in the private project notes)

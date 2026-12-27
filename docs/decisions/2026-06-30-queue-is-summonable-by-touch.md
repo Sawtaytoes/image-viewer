@@ -3,7 +3,7 @@
 - **Status:** Locked
 - **Date:** 2026-06-30
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (2f36f0be)
+- **Source:** a private chat (its ID is kept in the private project notes)
 
 ## Decision (the rule)
 
@@ -23,7 +23,7 @@ Add a touch gesture (drag down from anywhere) to open the queue, and enlarge the
 
 ## Evidence
 
-"need an easier way to pull up queue via touch. Like drag down from anywhere."; "Since top-nav queue is auto-hidden, have it be larger, so it's easier to click." — chat (2f36f0be)
+"need an easier way to pull up queue via touch. Like drag down from anywhere."; "Since top-nav queue is auto-hidden, have it be larger, so it's easier to click." — a private chat (its ID is kept in the private project notes)
 
 ## Related
 

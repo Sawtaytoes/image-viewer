@@ -73,9 +73,8 @@ package and smoke-testing the installed app.
 
 **Gitea push — done.** After the `GITEA_TOKEN` was reissued with `write:user`, the repo
 `sawtaytoes/image-viewer` was created and both branches pushed over SSH
-(`ssh://git@gitea.octen.dev:30009/sawtaytoes/image-viewer.git`): `master` (original baseline) and
-`phase-1-modernization` (this work). Review PR opened:
-<https://gitea.octen.dev/sawtaytoes/image-viewer/pulls/1> (`phase-1-modernization` → `master`).
+(a private self-hosted Gitea server): `master` (original baseline) and
+`phase-1-modernization` (this work). Review PR #1 opened there (`phase-1-modernization` → `master`).
 (Initial blocker: the first token lacked `write:user`, and the server has "push to create" disabled.)
 
 ## 2026-06-02 — First live run (owner, packaged app, Windows 11 / G:\Pictures)

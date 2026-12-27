@@ -3,7 +3,7 @@
 - **Status:** Locked
 - **Date:** 2026-06-03
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (870e2aa9, f8576b6b)
+- **Source:** private chats (their IDs are kept in the private project notes)
 
 ## Decision (the rule)
 
@@ -23,7 +23,7 @@ Wire the confirm modal to the keyboard ([Enter]/[Esc]); show a clicked state on 
 
 ## Evidence
 
-"I also accidentally tap the delete key too"; "can I make it so if I don't click 'yes', it closes the delete modal?" — chat (870e2aa9, f8576b6b)
+"I also accidentally tap the delete key too"; "can I make it so if I don't click 'yes', it closes the delete modal?" — private chats (their IDs are kept in the private project notes)
 
 ## Related
 

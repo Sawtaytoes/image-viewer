@@ -56,7 +56,7 @@ missing `readImageData` entirely.
 > — Kevin, kickoff, quoted in [[2026-06-02-typescript-tooling-now-convert-later]]
 
 > "convert this to TypeScript without depending on a bunch of `as` and `any`, and `unknown`…
-> use generics… PointerEventHandler instead of `event: PointerEvent`." — Kevin, chat 61528c25
+> use generics… PointerEventHandler instead of `event: PointerEvent`." — Kevin, a private chat (its ID is kept in the private project notes)
 
 ## Related
 

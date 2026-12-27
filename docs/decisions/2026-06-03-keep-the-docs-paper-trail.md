@@ -3,7 +3,7 @@
 - **Status:** Locked
 - **Date:** 2026-06-03
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (870e2aa9, 77f75e91, 61528c25)
+- **Source:** private chats (their IDs are kept in the private project notes)
 
 ## Decision (the rule)
 
@@ -23,7 +23,7 @@ Keep this `docs/decisions/` directory as part of the trail; use `TEMPLATE.md` fo
 
 ## Evidence
 
-"commit and push only your changes." — chat (870e2aa9, 77f75e91, 61528c25)
+"commit and push only your changes." — private chats (their IDs are kept in the private project notes)
 
 ## Related
 

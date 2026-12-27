@@ -3,7 +3,7 @@
 - **Status:** Locked
 - **Date:** 2026-06-03
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (15c0cfc1, f8576b6b, 84c45e1e)
+- **Source:** private chats (their IDs are kept in the private project notes)
 
 ## Decision (the rule)
 
@@ -23,4 +23,4 @@ Add open/close animations on panels and modals. Give every clickable control a c
 
 ## Evidence
 
-"Half the time, it's so fast, I can't tell what's happening"; "While the 'go back' arrow is a button, this one is not." — chat (15c0cfc1, f8576b6b, 84c45e1e)
+"Half the time, it's so fast, I can't tell what's happening"; "While the 'go back' arrow is a button, this one is not." — private chats (their IDs are kept in the private project notes)

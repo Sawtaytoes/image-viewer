@@ -36,7 +36,7 @@
 
 **Gitea Releases** — no official Forge publisher, two options:
 1. **Gitea Actions** (GitHub-Actions-compatible) with a self-hosted **Windows `act_runner`** registered
-   on `gitea.octen.dev` (the owner self-hosts; a Windows runner is required to build a Windows app).
+   on the self-hosted Gitea server (a Windows runner is required to build a Windows app).
    Workflow mirrors the above but, instead of `yarn publish`, uploads `out/make/**` to a Gitea release
    via the **Gitea Releases API**:
    - `POST /api/v1/repos/sawtaytoes/image-viewer/releases` (create release for the tag),

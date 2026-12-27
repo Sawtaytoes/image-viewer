@@ -3,7 +3,7 @@
 - **Status:** Locked
 - **Date:** 2026-06-03
 - **Deciders:** Kevin (owner) + agent
-- **Source:** commit 9b8fb10; resize-loop guard from chat (77f75e91)
+- **Source:** commit 9b8fb10; resize-loop guard from a private chat (its ID is kept in the private project notes)
 
 ## Decision (the rule)
 
@@ -23,7 +23,7 @@ Use intrinsic `naturalWidth`/`naturalHeight`; set `scrollbar-gutter: stable`; ad
 
 ## Evidence
 
-"As I resize the browser window, my images are shrinking and not filling the space properly." — chat (77f75e91); commit 9b8fb10.
+"As I resize the browser window, my images are shrinking and not filling the space properly." — a private chat (its ID is kept in the private project notes); commit 9b8fb10.
 
 ## Related
 

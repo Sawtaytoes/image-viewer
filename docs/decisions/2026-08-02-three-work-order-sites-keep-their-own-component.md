@@ -86,7 +86,7 @@ cannot"*; *"`Tabs` | `workspace/FolderTabStrip` + `workspace/FolderTab` — a
 closable tab strip"*.
 
 Locked decision being protected: *"Can I have that display not as a modal
-overlay, but inside the panel itself?"* — chat (22200a96, 15c0cfc1).
+overlay, but inside the panel itself?"* — private chats (their IDs are kept in the private project notes).
 
 ## Related
 

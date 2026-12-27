@@ -3,7 +3,7 @@
 - **Status:** Locked
 - **Date:** 2026-06-04
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (67645b4d)
+- **Source:** a private chat (its ID is kept in the private project notes)
 
 ## Decision (the rule)
 
@@ -23,7 +23,7 @@ Gate the context menu on a press-and-hold timer; only show it after the debounce
 
 ## Evidence
 
-"the functionality that opens the context menu... should be a press and hold action. After the debounce is up, it should display that menu... Let's keep that [tap middle = gallery]." — chat (67645b4d)
+"the functionality that opens the context menu... should be a press and hold action. After the debounce is up, it should display that menu... Let's keep that [tap middle = gallery]." — a private chat (its ID is kept in the private project notes)
 
 ## Related
 

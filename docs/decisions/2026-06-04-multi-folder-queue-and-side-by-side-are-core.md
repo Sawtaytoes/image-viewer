@@ -3,7 +3,7 @@
 - **Status:** Locked
 - **Date:** 2026-06-04
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (9c71b228, 4830e170); shipped as v2.0.0
+- **Source:** private chats (their IDs are kept in the private project notes); shipped as v2.0.0
 
 ## Decision (the rule)
 
@@ -23,7 +23,7 @@ Keep press-and-hold multi-select (with fill animation) for queueing, a clear-que
 
 ## Evidence
 
-"queue up a set of folders... press and hold (with animation)... triggers the 'select multiple' state"; "We also need a 'clear queue' button somewhere in the queue header." — chat (9c71b228, 4830e170)
+"queue up a set of folders... press and hold (with animation)... triggers the 'select multiple' state"; "We also need a 'clear queue' button somewhere in the queue header." — private chats (their IDs are kept in the private project notes)
 
 ## Related
 

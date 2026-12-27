@@ -3,7 +3,7 @@
 - **Status:** Locked
 - **Date:** 2026-06-30
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (2f36f0be)
+- **Source:** a private chat (its ID is kept in the private project notes)
 
 ## Decision (the rule)
 
@@ -23,4 +23,4 @@ Add a delete icon in multi-view (likely right of the modal) with queue-remove + 
 
 ## Evidence
 
-"Delete icon missing in multi-view... Need a way to remove an item from the queue and a way to delete it."; "Missing selected thumbnail outline." — chat (2f36f0be)
+"Delete icon missing in multi-view... Need a way to remove an item from the queue and a way to delete it."; "Missing selected thumbnail outline." — a private chat (its ID is kept in the private project notes)

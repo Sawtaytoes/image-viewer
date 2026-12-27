@@ -3,7 +3,7 @@
 - **Status:** Locked
 - **Date:** 2026-06-20
 - **Deciders:** Kevin (owner) + agent
-- **Source:** commit a37af79 "fix(build): emit one-word ImageViewer folder and executable names"; lineage 7c206c1 ("Image Viewer.exe") → 6b1649e ("Renamed to ImageViewer"); chat (e2bc889b). Reported 3+ times.
+- **Source:** commit a37af79 "fix(build): emit one-word ImageViewer folder and executable names"; lineage 7c206c1 ("Image Viewer.exe") → 6b1649e ("Renamed to ImageViewer"); a private chat (its ID is kept in the private project notes). Reported 3+ times.
 
 ## Decision (the rule)
 
@@ -23,4 +23,4 @@ Don't "match" `executableName` to the spaced `productName` — that reintroduces
 
 ## Evidence
 
-"the output, last time I tried, was still adding a space 'Image Viewer' instead of no space on both the [folder] and EXE." — chat (e2bc889b)
+"the output, last time I tried, was still adding a space 'Image Viewer' instead of no space on both the [folder] and EXE." — a private chat (its ID is kept in the private project notes)

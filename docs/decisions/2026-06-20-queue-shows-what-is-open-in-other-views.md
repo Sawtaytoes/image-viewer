@@ -3,7 +3,7 @@
 - **Status:** Locked
 - **Date:** 2026-06-20
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (6c52a792)
+- **Source:** a private chat (its ID is kept in the private project notes)
 
 ## Decision (the rule)
 
@@ -23,4 +23,4 @@ In the queue modal, render a distinct indicator for items open in other views al
 
 ## Evidence
 
-"it would be nice to see which are already open in other views with some sort of indicator. You have a color indicator for the current view, but what about others?" — chat (6c52a792)
+"it would be nice to see which are already open in other views with some sort of indicator. You have a color indicator for the current view, but what about others?" — a private chat (its ID is kept in the private project notes)

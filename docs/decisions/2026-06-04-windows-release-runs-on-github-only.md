@@ -3,7 +3,7 @@
 - **Status:** Locked
 - **Date:** 2026-06-04
 - **Deciders:** Kevin (owner) + agent
-- **Source:** commit 5f5f4e2; chat (22200a96)
+- **Source:** commit 5f5f4e2; a private chat (its ID is kept in the private project notes)
 
 ## Decision (the rule)
 
@@ -23,7 +23,7 @@ Keep the `github.server_url` gate on the windows-latest release job. Continue sh
 
 ## Evidence
 
-"image-viewer is trying to run windows release on Gitea. That's not good. We only need that for GitHub. On Gitea, I only have the Ubuntu runner." — chat (22200a96)
+"image-viewer is trying to run windows release on Gitea. That's not good. We only need that for GitHub. On Gitea, I only have the Ubuntu runner." — a private chat (its ID is kept in the private project notes)
 
 ## Related
 

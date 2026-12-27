@@ -3,7 +3,7 @@
 - **Status:** Locked
 - **Date:** 2026-06-04
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (4830e170)
+- **Source:** a private chat (its ID is kept in the private project notes)
 
 ## Decision (the rule)
 
@@ -23,4 +23,4 @@ Size thumbnails by a fixed dimension, not a fraction of panel width. Adding pane
 
 ## Evidence
 
-"the more panels you have open, the smaller the thumbnails... That causes huge performance issues." — chat (4830e170)
+"the more panels you have open, the smaller the thumbnails... That causes huge performance issues." — a private chat (its ID is kept in the private project notes)

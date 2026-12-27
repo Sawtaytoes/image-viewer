@@ -3,7 +3,7 @@
 - **Status:** Locked
 - **Date:** 2026-06-20
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (6c52a792); the current untracked `src/components/imageViewer/useWheelNavigation.js`
+- **Source:** a private chat (its ID is kept in the private project notes); the current untracked `src/components/imageViewer/useWheelNavigation.js`
 
 ## Decision (the rule)
 
@@ -23,4 +23,4 @@ In `useWheelNavigation.js`, route wheel up/down to the same step as left/right a
 
 ## Evidence
 
-"Moving the middle mouse up and down should also change the current image like left and right"; "I want it to be the one where my mouse is currently over." — chat (6c52a792)
+"Moving the middle mouse up and down should also change the current image like left and right"; "I want it to be the one where my mouse is currently over." — a private chat (its ID is kept in the private project notes)
