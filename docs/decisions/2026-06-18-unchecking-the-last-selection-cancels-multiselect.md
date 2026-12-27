@@ -2,8 +2,15 @@
 
 - **Status:** Locked
 - **Date:** 2026-06-18
+- **Type:** Product decision
+- **Supersedes:** —
+- **Superseded by:** —
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (ae35eb02)
+- **Source:** a private chat (its ID is kept in the private project notes)
+
+## Context
+
+This record predates the current template. The request behind it is quoted under Evidence.
 
 ## Decision (the rule)
 
@@ -23,4 +30,4 @@ When a selection toggle drops the selected count to zero, exit multi-select mode
 
 ## Evidence
 
-"if I have nothing selected, then there's no cancel button... when I unchecked the last one, it would auto-cancel." — chat (ae35eb02)
+"if I have nothing selected, then there's no cancel button... when I unchecked the last one, it would auto-cancel." — a private chat (its ID is kept in the private project notes)

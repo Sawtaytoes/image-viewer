@@ -2,8 +2,15 @@
 
 - **Status:** Locked
 - **Date:** 2026-06-04
+- **Type:** Product decision
+- **Supersedes:** —
+- **Superseded by:** —
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (22200a96, 15c0cfc1)
+- **Source:** private chats (their IDs are kept in the private project notes)
+
+## Context
+
+This record predates the current template. The request behind it is quoted under Evidence.
 
 ## Decision (the rule)
 
@@ -23,4 +30,4 @@ Generate fakes with a per-folder color scheme (Cats red, Dogs blue, root include
 
 ## Evidence
 
-"Can the Cats folder have them all different shades of red, the Dogs different shades of Blue... so I can tell which folder I'm in"; "Your start:fake was looking at actual files too." — chat (22200a96, 15c0cfc1)
+"Can the Cats folder have them all different shades of red, the Dogs different shades of Blue... so I can tell which folder I'm in"; "Your start:fake was looking at actual files too." — private chats (their IDs are kept in the private project notes)

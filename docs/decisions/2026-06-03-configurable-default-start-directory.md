@@ -2,8 +2,15 @@
 
 - **Status:** Locked
 - **Date:** 2026-06-03
+- **Type:** Product decision
+- **Supersedes:** —
+- **Superseded by:** —
 - **Deciders:** Kevin (owner) + agent
-- **Source:** commit 1fd0d13; chat (495afc3e)
+- **Source:** commit 1fd0d13; a private chat (its ID is kept in the private project notes)
+
+## Context
+
+This record predates the current template. Evidence names the commit and the hardcoded paths it replaced.
 
 ## Decision (the rule)
 
@@ -23,4 +30,4 @@ Read `IMAGE_VIEWER_DEFAULT_DIRECTORY` in main; fall back to the drive list when 
 
 ## Evidence
 
-commit 1fd0d13; chat (495afc3e) — replaced hardcoded `D:\` / `D:\Pictures` with the env var.
+commit 1fd0d13; a private chat (its ID is kept in the private project notes) — replaced hardcoded `D:\` / `D:\Pictures` with the env var.

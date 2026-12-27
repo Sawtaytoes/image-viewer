@@ -6,7 +6,7 @@
 - **Supersedes:** —
 - **Superseded by:** —
 - **Deciders:** Kevin (owner) + agent
-- **Source:** T3 Code chat `2340e836-8a02-4cbf-bf15-1b95f4f0f82f`
+- **Source:** a private chat (its ID is kept in the private project notes)
 
 ## Decision
 
@@ -47,4 +47,4 @@ columns, turns every reload into re-finding where each gallery was.
 
 "if I save a queue, I want it to remember which file I was on as well, so when I reload the queue, it
 has all the galleries at the files I last went to and all the views I had open on the right galleries
-and pages as well" — T3 Code chat `2340e836-8a02-4cbf-bf15-1b95f4f0f82f`, 2026-09-28.
+and pages as well" — a private chat (its ID is kept in the private project notes), 2026-09-28.

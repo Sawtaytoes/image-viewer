@@ -2,8 +2,15 @@
 
 - **Status:** Locked
 - **Date:** 2026-06-04
+- **Type:** Product decision
+- **Supersedes:** —
+- **Superseded by:** —
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (22200a96, 15c0cfc1)
+- **Source:** private chats (their IDs are kept in the private project notes)
+
+## Context
+
+This record predates the current template. The request behind it is quoted under Evidence.
 
 ## Decision (the rule)
 
@@ -23,4 +30,4 @@ Render the folder picker inside the panel container, not in a portal/modal. "Gal
 
 ## Evidence
 
-"I want to go to the regular gallery view, not the selection view. Just the regular gallery view IN THAT PANE. Don't leave the pane."; "Can I have that display not as a modal overlay, but inside the panel itself?" — chat (22200a96, 15c0cfc1)
+"I want to go to the regular gallery view, not the selection view. Just the regular gallery view IN THAT PANE. Don't leave the pane."; "Can I have that display not as a modal overlay, but inside the panel itself?" — private chats (their IDs are kept in the private project notes)

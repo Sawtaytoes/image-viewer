@@ -2,8 +2,15 @@
 
 - **Status:** Locked
 - **Date:** 2026-06-03
+- **Type:** Product decision
+- **Supersedes:** —
+- **Superseded by:** —
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (sessions 84c45e1e, 9c71b228)
+- **Source:** private chats (their IDs are kept in the private project notes)
+
+## Context
+
+This record predates the current template. The request behind it is quoted under Evidence.
 
 ## Decision (the rule)
 
@@ -23,4 +30,4 @@ Treat gestures (press-and-hold, swipe, tap zones) as first-class. Prefer pointer
 
 ## Evidence
 
-"I use this image viewer primarily with touch; otherwise, I wouldn't have built it." — chat (84c45e1e, 9c71b228)
+"I use this image viewer primarily with touch; otherwise, I wouldn't have built it." — private chats (their IDs are kept in the private project notes)

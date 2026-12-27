@@ -59,7 +59,7 @@ From a container agent, `devshare` the port rather than exposing it:
 
 ```bash
 devshare 5175 "image-viewer-browser"
-# -> https://image-viewer-browser-XXXX.temp.t3code.example.com
+# -> https://image-viewer-browser-XXXX.<your-preview-domain>
 # open it at the root — the SPA fallback serves the browser entry on any path
 ```
 

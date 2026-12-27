@@ -49,7 +49,7 @@ build does not open at all.
 ## Evidence
 
 - Owner, after CastKit desktop 0.3.0 shipped Linux and Mac builds: "Lets build those for
-  Image Viewer too." — T3 Code chat `bfbdc019-bd43-45f4-9e7e-df2c7214a3e5`, 2026-10-14.
+  Image Viewer too." — a private chat (its ID is kept in the private project notes), 2026-10-14.
 - Packaged Linux x64 build run under Xvfb before the change: native window buttons present,
   folder list empty. After: `/`, the home folder and each mounted volume as tiles.
 - Companion decision in CastKit:

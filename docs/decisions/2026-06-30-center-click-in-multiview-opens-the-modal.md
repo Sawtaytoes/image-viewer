@@ -2,8 +2,15 @@
 
 - **Status:** Locked
 - **Date:** 2026-06-30
+- **Type:** Product decision
+- **Supersedes:** —
+- **Superseded by:** —
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (2f36f0be)
+- **Source:** a private chat (its ID is kept in the private project notes)
+
+## Context
+
+This record predates the current template. The request behind it is quoted under Evidence.
 
 ## Decision (the rule)
 
@@ -23,7 +30,7 @@ In multi-view, map the center hit region of an image to opening the full-screen 
 
 ## Evidence
 
-"Multi-view click center needs to go to modal, not back to gallery." — chat (2f36f0be)
+"Multi-view click center needs to go to modal, not back to gallery." — a private chat (its ID is kept in the private project notes)
 
 ## Related
 

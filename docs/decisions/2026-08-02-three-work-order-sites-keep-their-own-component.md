@@ -2,10 +2,17 @@
 
 - **Status:** Locked
 - **Date:** 2026-08-02
+- **Type:** Product decision
+- **Supersedes:** —
+- **Superseded by:** —
 - **Deciders:** Kevin (owner) + agent
 - **Source:** charcuterie M6c phase 2; work order in
   [`docs/2026-07-31-m6c-typescript-and-tailwind.md`](../2026-07-31-m6c-typescript-and-tailwind.md)
   ("What phase 2 gets, itemised")
+
+## Context
+
+This record predates the current template. The request behind it is quoted under Evidence.
 
 ## Decision (the rule)
 
@@ -86,7 +93,7 @@ cannot"*; *"`Tabs` | `workspace/FolderTabStrip` + `workspace/FolderTab` — a
 closable tab strip"*.
 
 Locked decision being protected: *"Can I have that display not as a modal
-overlay, but inside the panel itself?"* — chat (22200a96, 15c0cfc1).
+overlay, but inside the panel itself?"* — private chats (their IDs are kept in the private project notes).
 
 ## Related
 

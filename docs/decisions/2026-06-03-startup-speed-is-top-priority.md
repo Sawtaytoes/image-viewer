@@ -2,8 +2,15 @@
 
 - **Status:** Locked
 - **Date:** 2026-06-03
+- **Type:** Product decision
+- **Supersedes:** —
+- **Superseded by:** —
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (870e2aa9)
+- **Source:** a private chat (its ID is kept in the private project notes)
+
+## Context
+
+This record predates the current template. The request behind it is quoted under Evidence.
 
 ## Decision (the rule)
 
@@ -23,4 +30,4 @@ Lazy-load the image pipeline; keep startup lean. The `wmic` removal was a first 
 
 ## Evidence
 
-"startup speed is very important." — chat (870e2aa9)
+"startup speed is very important." — a private chat (its ID is kept in the private project notes)
