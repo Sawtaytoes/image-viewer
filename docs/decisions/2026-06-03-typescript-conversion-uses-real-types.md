@@ -2,8 +2,15 @@
 
 - **Status:** Locked
 - **Date:** 2026-06-03
+- **Type:** Product decision
+- **Supersedes:** —
+- **Superseded by:** —
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (61528c25); `docs/workers/convert-source-to-typescript.md`; branch `feat/typescript-conversion`
+- **Source:** a private chat (its ID is kept in the private project notes); `docs/workers/convert-source-to-typescript.md`; branch `feat/typescript-conversion`
+
+## Context
+
+This record predates the current template. The request behind it is quoted under Evidence.
 
 ## Decision (the rule)
 
@@ -23,7 +30,7 @@ Prefer generics/DOM types; convert in waves; don't standardize file extensions t
 
 ## Evidence
 
-"convert this to TypeScript without depending on a bunch of `as` and `any`, and `unknown`... use generics... PointerEventHandler instead of `event: PointerEvent`." — chat (61528c25)
+"convert this to TypeScript without depending on a bunch of `as` and `any`, and `unknown`... use generics... PointerEventHandler instead of `event: PointerEvent`." — a private chat (its ID is kept in the private project notes)
 
 ## Related
 

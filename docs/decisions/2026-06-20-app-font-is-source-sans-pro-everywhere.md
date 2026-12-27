@@ -2,8 +2,15 @@
 
 - **Status:** Locked
 - **Date:** 2026-06-20
+- **Type:** Product decision
+- **Supersedes:** —
+- **Superseded by:** —
 - **Deciders:** Kevin (owner) + agent
-- **Source:** commit 24ad223 "fix(fileBrowser): apply Source Sans Pro to sort toggle"; chat (ae35eb02, 6c52a792)
+- **Source:** commit 24ad223 "fix(fileBrowser): apply Source Sans Pro to sort toggle"; private chats (their IDs are kept in the private project notes)
+
+## Context
+
+This record predates the current template. The request behind it is quoted under Evidence.
 
 ## Decision (the rule)
 
@@ -23,7 +30,7 @@ Ensure the sort toggle/control inherits or explicitly sets the Source Sans Pro f
 
 ## Evidence
 
-"The fonts for the sort are times roman still. Please fix to match the rest." (asked twice) — chat (ae35eb02, 6c52a792)
+"The fonts for the sort are times roman still. Please fix to match the rest." (asked twice) — private chats (their IDs are kept in the private project notes)
 
 ## Related
 

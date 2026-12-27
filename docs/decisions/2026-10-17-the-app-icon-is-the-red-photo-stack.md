@@ -43,7 +43,7 @@ owner chose B.
 
 ## Evidence
 
-- Owner, choosing from the served comparison page, 2026-10-17: *"Red B is good"* (T3 Code
-  chat `bfbdc019-bd43-45f4-9e7e-df2c7214a3e5`).
+- Owner, choosing from the served comparison page, 2026-10-17: *"Red B is good"* (a private
+  chat; its ID is kept in the private project notes).
 - Owner, 2026-10-15, on "The app has no icon on any platform": *"Can we fix that?"* (same
   chat).

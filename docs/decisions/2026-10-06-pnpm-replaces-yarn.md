@@ -22,7 +22,7 @@ The repeated-install benchmarks supported switching package managers. Consistent
 
 ## Evidence
 
-Owner, T3 Code thread `b060b3db-e4bd-4636-894b-98e8f108849d`, 2026-10-06:
+Owner, in a private chat (its ID is kept in the private project notes), 2026-10-06:
 
 > “OMG, let's get this transition done!”
 

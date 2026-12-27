@@ -2,8 +2,15 @@
 
 - **Status:** Locked
 - **Date:** 2026-06-18
+- **Type:** Product decision
+- **Supersedes:** —
+- **Superseded by:** —
 - **Deciders:** Kevin (owner) + agent
-- **Source:** chat (ae35eb02)
+- **Source:** a private chat (its ID is kept in the private project notes)
+
+## Context
+
+This record predates the current template. The request behind it is quoted under Evidence.
 
 ## Decision (the rule)
 
@@ -23,4 +30,4 @@ Gate the hold spinner behind a debounce timer started on pointer-down; cancel it
 
 ## Evidence
 
-"there's no debounce before that shows, so if I do a down and up quickly, it still shows and sometimes, it doesn't even go into the folder because it didn't treat my 'click' as a click." — chat (ae35eb02)
+"there's no debounce before that shows, so if I do a down and up quickly, it still shows and sometimes, it doesn't even go into the folder because it didn't treat my 'click' as a click." — a private chat (its ID is kept in the private project notes)

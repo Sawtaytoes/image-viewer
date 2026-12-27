@@ -2,8 +2,15 @@
 
 - **Status:** Locked
 - **Date:** 2026-07-31
+- **Type:** Product decision
+- **Supersedes:** [[2026-06-02-typescript-tooling-now-convert-later]] and [[2026-06-02-jsx-files-use-jsx-extension]]
+- **Superseded by:** in part, [[2026-11-13-main-and-preload-are-typescript]] — only the `main.js` and `preload.js` exception
 - **Deciders:** Kevin (owner) + agent
 - **Source:** charcuterie milestone M6c, branch `feat/m6c-typescript-tailwind`. Completes [[2026-06-02-typescript-tooling-now-convert-later]], which deferred exactly this.
+
+## Context
+
+This record predates the current template. The request behind it is quoted under Evidence.
 
 ## Decision (the rule)
 
@@ -56,7 +63,7 @@ missing `readImageData` entirely.
 > — Kevin, kickoff, quoted in [[2026-06-02-typescript-tooling-now-convert-later]]
 
 > "convert this to TypeScript without depending on a bunch of `as` and `any`, and `unknown`…
-> use generics… PointerEventHandler instead of `event: PointerEvent`." — Kevin, chat 61528c25
+> use generics… PointerEventHandler instead of `event: PointerEvent`." — Kevin, a private chat (its ID is kept in the private project notes)
 
 ## Related
 

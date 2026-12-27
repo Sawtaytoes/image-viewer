@@ -20,7 +20,7 @@ order, one PR each is fine.
 - **See changes live in a browser** (no Electron needed): `corepack yarn dev:browser`
   serves the app at `http://localhost:5175/index.browser.html` with a stubbed
   `window.api` (fake filesystem: Cats/Dogs/Landscapes/Abstract). To show Kevin,
-  `devshare 5175 "<name>"` → a `*.temp.t3code.octen.dev` link (he can't see inline
+  `devshare 5175 "<name>"` → a private preview link (he can't see inline
   chat images or the container FS — see `agentic/docs/runbooks/showing-visual-output.md`).
   Headless screenshots + the real app under Xvfb: `docs/2026-08-05-run-in-a-browser.md`.
 
@@ -153,5 +153,5 @@ window. (Harness-only; the Electron app already shares via main.)
 ## State at handoff
 
 - `master` @ `338bd6b` (both PRs merged, CI green). Working tree clean.
-- Live harness (may still be up): https://image-viewer-browser-3af3.temp.t3code.octen.dev/index.browser.html
+- The live harness link was a private, temporary preview and is no longer listed here.
 - Everything typechecks, 134 tests pass, biome/eslint clean.
