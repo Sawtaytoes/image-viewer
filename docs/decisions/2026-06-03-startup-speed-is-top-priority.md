@@ -2,8 +2,15 @@
 
 - **Status:** Locked
 - **Date:** 2026-06-03
+- **Type:** Product decision
+- **Supersedes:** —
+- **Superseded by:** —
 - **Deciders:** Kevin (owner) + agent
 - **Source:** a private chat (its ID is kept in the private project notes)
+
+## Context
+
+This record predates the current template. The request behind it is quoted under Evidence.
 
 ## Decision (the rule)
 

@@ -2,8 +2,15 @@
 
 - **Status:** Locked
 - **Date:** 2026-07-31
+- **Type:** Product decision
+- **Supersedes:** —
+- **Superseded by:** —
 - **Deciders:** Kevin (owner) + agent
 - **Source:** charcuterie milestone M6c, branch `feat/m6c-typescript-tailwind`. Completes [[2026-06-02-typescript-tooling-now-convert-later]], which deferred exactly this.
+
+## Context
+
+This record predates the current template. The request behind it is quoted under Evidence.
 
 ## Decision (the rule)
 
