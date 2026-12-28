@@ -681,6 +681,38 @@ describe("WorkspaceProvider", () => {
       expect(paneGone?.currentIndex).toBe(0)
     })
 
+    test("loading drops the image of a column whose folder left the queue", async () => {
+      window.api.queue = {
+        ...originalQueue,
+        load: () =>
+          Promise.resolve({
+            activePaneIndex: 0,
+            folders: [],
+            lastIndexByPath: {},
+            panes: [
+              {
+                currentIndex: 3,
+                folderPath: "/gone",
+                startImagePath: "/gone/tapped.png",
+              },
+            ],
+          }),
+      }
+
+      const { result } = renderWorkspace()
+
+      await act(async () => {
+        result.current.loadQueue()
+
+        await Promise.resolve()
+      })
+
+      expect(result.current.panes).toHaveLength(1)
+      expect(
+        result.current.panes[0].startImagePath,
+      ).toBeUndefined()
+    })
+
     test("loading a slot with no columns leaves this window's columns alone", async () => {
       window.api.queue = {
         ...originalQueue,
