@@ -53,10 +53,13 @@ export interface QueuedFolder {
 }
 
 // One column of the window that saved the queue: which folder it showed (by
-// path — ids are minted per session) and the image it was on.
+// path — ids are minted per session) and the image it was on. A column saved
+// before its folder was listed also names the image, because its index may
+// come from a list that was not in its final order (see `Pane`).
 export interface SavedPane {
   currentIndex: number
   folderPath: string | null
+  startImagePath?: string
 }
 
 // The saved queue "slot". `lastIndexByPath` is the "where I left off" image for

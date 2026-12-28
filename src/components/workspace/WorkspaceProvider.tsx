@@ -104,7 +104,8 @@ const fillEmptyPanes = (
 // ids are only meaningful within a session) and the "where I left off" image of
 // every queued folder. A column's own index is the freshest spot for its
 // folder, so it wins over the shared store's copy, which may be another
-// window's older one.
+// window's older one. A column still waiting for its folder's list has no final
+// index yet, so it saves its image by path and leaves the store's copy alone.
 const buildSavedQueueLayout = (
   { activePaneId, panes, queuedFolders }: Workspace,
   storedIndexes: (number | null)[],
@@ -119,6 +120,9 @@ const buildSavedQueueLayout = (
       pane.folderId == null
         ? null
         : (folderPathById.get(pane.folderId) ?? null),
+    ...(pane.startImagePath && {
+      startImagePath: pane.startImagePath,
+    }),
   }))
 
   const lastIndexByPath: Record<string, number> = {}
@@ -131,8 +135,12 @@ const buildSavedQueueLayout = (
     }
   })
 
-  for (const { currentIndex, folderPath } of savedPanes) {
-    if (folderPath != null) {
+  for (const {
+    currentIndex,
+    folderPath,
+    startImagePath,
+  } of savedPanes) {
+    if (folderPath != null && !startImagePath) {
       lastIndexByPath[folderPath] = currentIndex
     }
   }
@@ -171,6 +179,10 @@ const restoreSavedPanes = (
         folderId == null ? 0 : savedPane.currentIndex,
       folderId,
       id: createId(),
+      startImagePath:
+        folderId == null
+          ? undefined
+          : savedPane.startImagePath,
     }
   })
 
@@ -422,10 +434,13 @@ const WorkspaceProvider = ({
         // Record the new spot in the cross-window "resume where I left off" store,
         // keyed by the pane's folder path. Only on a real change to a folder-backed
         // pane, so rapid arrow-stepping that re-lands the same index — or a pane
-        // with no folder — doesn't spam the bridge. Last write wins across windows.
+        // with no folder — doesn't spam the bridge. A pane that was waiting for its
+        // folder's list has recorded nothing yet, so its first index always counts.
+        // Last write wins across windows.
         if (
           pane &&
-          pane.currentIndex !== index &&
+          (pane.currentIndex !== index ||
+            pane.startImagePath) &&
           pane.folderId != null
         ) {
           const folder =

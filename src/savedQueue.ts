@@ -34,6 +34,10 @@ const readPanes = (value: unknown): SavedPane[] =>
               {
                 currentIndex: pane.currentIndex,
                 folderPath: pane.folderPath,
+                ...(typeof pane.startImagePath ===
+                  "string" && {
+                  startImagePath: pane.startImagePath,
+                }),
               },
             ]
           : [],

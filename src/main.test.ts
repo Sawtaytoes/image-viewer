@@ -253,6 +253,11 @@ describe("the saved queue slot", () => {
       lastIndexByPath: { "/photos/Trip": 4 },
       panes: [
         { currentIndex: 4, folderPath: "/photos/Trip" },
+        {
+          currentIndex: 1,
+          folderPath: "/photos/Cats",
+          startImagePath: "/photos/Cats/tapped.png",
+        },
       ],
     })
 
@@ -265,6 +270,11 @@ describe("the saved queue slot", () => {
       lastIndexByPath: { "/photos/Trip": 4 },
       panes: [
         { currentIndex: 4, folderPath: "/photos/Trip" },
+        {
+          currentIndex: 1,
+          folderPath: "/photos/Cats",
+          startImagePath: "/photos/Cats/tapped.png",
+        },
       ],
     })
     expect(sender.send).toHaveBeenCalledWith(
@@ -580,7 +590,11 @@ describe("selfUpdate one-shot restore", () => {
         activePaneIndex: 0,
         lastIndexByPath: { "/photos/Trip": 2 },
         panes: [
-          { currentIndex: 2, folderPath: "/photos/Trip" },
+          {
+            currentIndex: 2,
+            folderPath: "/photos/Trip",
+            startImagePath: "/photos/Trip/tapped.png",
+          },
         ],
       }),
     ).resolves.toBe(true)
@@ -594,7 +608,11 @@ describe("selfUpdate one-shot restore", () => {
       folders: [folder],
       lastIndexByPath: { "/photos/Trip": 2 },
       panes: [
-        { currentIndex: 2, folderPath: "/photos/Trip" },
+        {
+          currentIndex: 2,
+          folderPath: "/photos/Trip",
+          startImagePath: "/photos/Trip/tapped.png",
+        },
       ],
     })
     expect(fs.readdirSync(userDataPath)).toEqual([

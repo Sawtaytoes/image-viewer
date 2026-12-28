@@ -8,7 +8,12 @@ import {
   vi,
 } from "vitest"
 
-import type { DirectoryEntry } from "../../types"
+import normalizeSavedQueue from "../../savedQueue"
+import type {
+  DirectoryEntry,
+  SavedQueue,
+  SavedQueueLayout,
+} from "../../types"
 import WorkspaceContext, {
   type WorkspaceContextValue,
 } from "../workspace/WorkspaceContext"
@@ -24,10 +29,10 @@ vi.mock("./ImageView", () => ({
   }) => <div data-testid="image">{imageFilePath}</div>,
 }))
 
-const originalReadDirectory = window.api.readDirectory
+const originalApi = { ...window.api }
 
 afterEach(() => {
-  window.api.readDirectory = originalReadDirectory
+  Object.assign(window.api, originalApi)
 })
 
 const image = (filePath: string): DirectoryEntry => ({
@@ -67,7 +72,7 @@ const renderPane = () => {
     ))
   }
 
-  render(
+  const { unmount } = render(
     <WorkspaceProvider>
       <Column />
     </WorkspaceProvider>,
@@ -109,6 +114,7 @@ const renderPane = () => {
         listFolder.get(directoryPath)?.(entries)
       }),
     openTappedImage,
+    unmount,
   }
 }
 
@@ -179,5 +185,150 @@ describe("Pane opened on a tapped image", () => {
     expect(getPane().folderId).not.toBeNull()
     expect(getPane().startImagePath).toBeUndefined()
     expect(getShownImage()).toBeNull()
+  })
+})
+
+// Both ways a window's columns are kept: the saved queue, and the one-time copy
+// that "Restart to update" leaves for the next start.
+describe("Pane saved before its folder is listed", () => {
+  const sortedNames = ["a", "b", "c", "tapped"]
+
+  // The resume store, with what was viewed in the folder on an earlier visit.
+  const useResumeStore = () => {
+    const lastIndexes = new Map([["/pics", 7]])
+
+    window.api.getFolderLastIndex = async (folderPath) =>
+      lastIndexes.get(folderPath) ?? null
+    window.api.setFolderLastIndex = (folderPath, index) => {
+      lastIndexes.set(folderPath, index)
+    }
+
+    return lastIndexes
+  }
+
+  const saveTappedImage = async (
+    save: (
+      workspace: WorkspaceContextValue,
+    ) => Promise<unknown>,
+  ) => {
+    const { getWorkspace, openTappedImage, unmount } =
+      renderPane()
+
+    await openTappedImage()
+
+    const folders = getWorkspace().queuedFolders
+
+    await act(async () => {
+      await save(getWorkspace())
+    })
+    unmount()
+
+    return folders
+  }
+
+  const toSlot = (
+    layout: SavedQueueLayout,
+    folders: SavedQueue["folders"],
+  ) =>
+    normalizeSavedQueue(
+      JSON.parse(JSON.stringify({ ...layout, folders })),
+    )
+
+  test("comes back from a saved queue on the same image", async () => {
+    const lastIndexes = useResumeStore()
+    const layouts: SavedQueueLayout[] = []
+
+    window.api.queue = {
+      ...originalApi.queue,
+      save: async (layout) => {
+        layouts.push(layout)
+
+        return true
+      },
+    }
+
+    const folders = await saveTappedImage((workspace) =>
+      workspace.saveQueue(),
+    )
+
+    // The unsorted index is not this folder's resume point.
+    expect(layouts[0].lastIndexByPath).toEqual({
+      "/pics": 7,
+    })
+
+    window.api.queue = {
+      ...originalApi.queue,
+      load: async () => toSlot(layouts[0], folders),
+    }
+
+    const { getPane, getWorkspace, list } = renderPane()
+
+    await act(async () => {
+      getWorkspace().loadQueue()
+    })
+    expect(getShownImage()).toBe("/pics/tapped.png")
+
+    await list(
+      "/pics",
+      sortedNames.map((name) => image(`/pics/${name}.png`)),
+    )
+
+    expect(getShownImage()).toBe("/pics/tapped.png")
+    expect(getPane()).toMatchObject({
+      currentIndex: 3,
+      startImagePath: undefined,
+    })
+    expect(lastIndexes.get("/pics")).toBe(3)
+  })
+
+  test("comes back from a restart to update on the same image", async () => {
+    useResumeStore()
+
+    const layouts: SavedQueueLayout[] = []
+
+    window.api.selfUpdate = {
+      consumeRestore: async () => null,
+      getReadyVersion: async () => "9.9.9",
+      onReady: () => () => {},
+      restartToUpdate: async (layout) => {
+        layouts.push(layout)
+
+        return true
+      },
+    }
+
+    const folders = await saveTappedImage((workspace) =>
+      workspace.restartToUpdate(),
+    )
+
+    window.api.selfUpdate = {
+      ...window.api.selfUpdate,
+      consumeRestore: async () =>
+        toSlot(layouts[0], folders),
+    }
+
+    const { getPane, list } = renderPane()
+
+    await act(async () => {})
+    await list(
+      "/pics",
+      sortedNames.map((name) => image(`/pics/${name}.png`)),
+    )
+
+    expect(getShownImage()).toBe("/pics/tapped.png")
+    expect(getPane().currentIndex).toBe(3)
+  })
+
+  test("records its place even when the index was already right", async () => {
+    const lastIndexes = useResumeStore()
+    const { list, openTappedImage } = renderPane()
+
+    await openTappedImage()
+    await list("/pics", [
+      image("/pics/a.png"),
+      image("/pics/tapped.png"),
+    ])
+
+    expect(lastIndexes.get("/pics")).toBe(1)
   })
 })
