@@ -37,6 +37,33 @@ describe("normalizeSavedQueue", () => {
     })
   })
 
+  test("keeps the image a column was waiting to find, and drops one it cannot use", () => {
+    expect(
+      normalizeSavedQueue({
+        folders: [folder],
+        panes: [
+          {
+            currentIndex: 1,
+            folderPath: "/Cats",
+            startImagePath: "/Cats/tapped.png",
+          },
+          {
+            currentIndex: 2,
+            folderPath: "/Cats",
+            startImagePath: 7,
+          },
+        ],
+      })?.panes,
+    ).toEqual([
+      {
+        currentIndex: 1,
+        folderPath: "/Cats",
+        startImagePath: "/Cats/tapped.png",
+      },
+      { currentIndex: 2, folderPath: "/Cats" },
+    ])
+  })
+
   test("drops an active column that is out of range", () => {
     expect(
       normalizeSavedQueue({
