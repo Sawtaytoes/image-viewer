@@ -1,3 +1,10 @@
+## [2.18.3](https://github.com/Sawtaytoes/image-viewer/compare/v2.18.2...v2.18.3) (2026-12-28)
+
+
+### Bug Fixes
+
+* show a folder before its dates are read, and stop large folders freezing the window ([#74](https://github.com/Sawtaytoes/image-viewer/issues/74)) ([e5f5298](https://github.com/Sawtaytoes/image-viewer/commit/e5f52986d5c14fcd3c1114e832ed2c62428d56ce))
+
 ## [2.18.2](https://github.com/Sawtaytoes/image-viewer/compare/v2.18.1...v2.18.2) (2026-12-14)
 
 
