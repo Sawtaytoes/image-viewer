@@ -16,7 +16,9 @@ import {
 
 import type { ImageFile } from "../../types"
 import type { DateGroup } from "../fileBrowser/dateGroups"
-import groupEntriesByDate from "../fileBrowser/dateGroups"
+import groupEntriesByDate, {
+  groupEntriesAwaitingDates,
+} from "../fileBrowser/dateGroups"
 import driveDirectories from "../fileBrowser/driveDirectories"
 import type { MultiSelectContextValue } from "../fileBrowser/MultiSelectContext"
 import MultiSelectContext from "../fileBrowser/MultiSelectContext"
@@ -101,11 +103,13 @@ interface PaneGalleryProps {
   // Where to start browsing (the column's current folder, or a drive root).
   folderPath: string
   onClose: () => void
-  // (folderPath, imageIndex) — the folder being browsed and the tapped image's
-  // index within that folder's listing.
+  // The folder being browsed, the tapped image's index within that folder's
+  // listing, and its path, which still names the image after the listing is
+  // sorted again (see `isAwaitingDates`).
   onOpenImage: (
     folderPath: string,
     imageIndex: number,
+    imagePath: string,
   ) => void
 }
 
@@ -162,6 +166,7 @@ const PaneGallery = ({
   const ownListing = useFolderListing(
     hasSharedListing ? "" : browsePath,
     {
+      isShowingNamesFirst: true,
       isWatchingForChanges: true,
     },
   )
@@ -183,6 +188,7 @@ const PaneGallery = ({
     ? NO_IMAGE_FILES
     : listing.imageFiles
   const isLoading = isDrivesRoot ? false : listing.isLoading
+  const { isAwaitingDates } = listing
 
   const isGroupedView =
     sortOrder === sortOrders.modifiedDesc
@@ -212,13 +218,22 @@ const PaneGallery = ({
       }),
     )
 
-    const combinedEntries = sortDirectoryEntries(
-      [...directoryEntries, ...imageEntries],
-      sortOrders.modifiedDesc,
-    )
+    const entries = [...directoryEntries, ...imageEntries]
 
-    return groupEntriesByDate(combinedEntries)
-  }, [directories, imageFiles, isGroupedView])
+    return isAwaitingDates
+      ? groupEntriesAwaitingDates(entries)
+      : groupEntriesByDate(
+          sortDirectoryEntries(
+            entries,
+            sortOrders.modifiedDesc,
+          ),
+        )
+  }, [
+    directories,
+    imageFiles,
+    isAwaitingDates,
+    isGroupedView,
+  ])
 
   // Climbing: a normal folder → its `dirname`; a drive root (which is its own
   // `dirname`, e.g. `C:\` → `C:\`) → the all-drives root (empty path), matching
@@ -281,7 +296,11 @@ const PaneGallery = ({
         (imageFile) => imageFile.path === filePath,
       )
 
-      onOpenImage(browsePath, Math.max(0, imageIndex))
+      onOpenImage(
+        browsePath,
+        Math.max(0, imageIndex),
+        filePath,
+      )
     },
     [browsePath, imageFiles, onOpenImage],
   )

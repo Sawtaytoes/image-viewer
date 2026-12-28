@@ -1,5 +1,6 @@
 # docs/decisions — the locked-decisions paper trail
 
+- [2026-12-28 — A folder shows before its dates are read](2026-12-28-a-folder-shows-before-its-dates-are-read.md)
 - [2026-12-13 — Title bar offers Restart to update with one-shot queue restore](2026-12-13-title-bar-offers-restart-to-update-with-queue-restore.md)
 - [2026-11-28 — The app updates itself, and the update runs from the next start](2026-11-28-the-app-updates-itself-and-the-update-runs-from-the-next-start.md)
 - [2026-11-14 — Every lint rule is at the preset's level, and a tap surface is a real button](2026-11-14-every-lint-rule-is-at-the-preset-level-and-tap-surfaces-are-buttons.md)
@@ -182,3 +183,7 @@ to apply here); everything else is sourced from Image Viewer's own chats, commit
 ### 2026-11-14 — Live folders
 
 - [Open folders update in place](2026-11-14-open-folders-update-in-place.md).
+
+### 2026-12-28 — Opening a folder
+
+- [A folder shows before its dates are read](2026-12-28-a-folder-shows-before-its-dates-are-read.md) ← **names show first, dates, thumbnails, and counts follow, and a closed folder's reads stop**

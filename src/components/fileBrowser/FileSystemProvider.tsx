@@ -91,9 +91,12 @@ const FileSystemProvider = ({
     addedPaths,
     directories: listedDirectories,
     imageFiles,
+    isAwaitingDates,
     isLoading,
   } = useFolderListing(filePath, {
-    isWatchingForChanges: panes.length === 0,
+    isShowingNamesFirst: true,
+    isPaused: panes.length > 0,
+    isWatchingForChanges: true,
   })
 
   // At the root there is no folder to list, so surface the drives instead.
@@ -108,6 +111,7 @@ const FileSystemProvider = ({
         directories,
         filePath,
         imageFiles,
+        isAwaitingDates,
         isLoading,
         isRootFilePath,
         navigateUpFolderTree,
@@ -118,6 +122,7 @@ const FileSystemProvider = ({
         directories,
         filePath,
         imageFiles,
+        isAwaitingDates,
         isLoading,
         isRootFilePath,
         navigateUpFolderTree,

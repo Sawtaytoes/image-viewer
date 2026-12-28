@@ -93,6 +93,7 @@ const fillEmptyPanes = (
       ...pane,
       currentIndex: 0,
       folderId: nextFolder.id,
+      startImagePath: undefined,
     }
   })
 
@@ -446,7 +447,11 @@ const WorkspaceProvider = ({
           panes: previousWorkspace.panes.map(
             (currentPane) =>
               currentPane.id === paneId
-                ? { ...currentPane, currentIndex: index }
+                ? {
+                    ...currentPane,
+                    currentIndex: index,
+                    startImagePath: undefined,
+                  }
                 : currentPane,
           ),
         }
@@ -599,6 +604,7 @@ const WorkspaceProvider = ({
               ...pane,
               currentIndex: 0,
               folderId: null,
+              startImagePath: undefined,
             }
           }
 
@@ -864,7 +870,12 @@ const WorkspaceProvider = ({
           ...previousWorkspace,
           panes: previousWorkspace.panes.map((pane) =>
             pane.id === paneId
-              ? { ...pane, currentIndex: 0, folderId }
+              ? {
+                  ...pane,
+                  currentIndex: 0,
+                  folderId,
+                  startImagePath: undefined,
+                }
               : pane,
           ),
         }
@@ -882,6 +893,7 @@ const WorkspaceProvider = ({
       paneId: string,
       { name, path }: UnqueuedFolder,
       imageIndex = 0,
+      imagePath?: string,
     ) => {
       let addedFolder: QueuedFolder | null = null
 
@@ -910,6 +922,7 @@ const WorkspaceProvider = ({
                   ...pane,
                   currentIndex: imageIndex,
                   folderId: folder.id,
+                  startImagePath: imagePath,
                 }
               : pane,
           ),

@@ -10,6 +10,9 @@ export interface Pane {
   currentIndex: number
   folderId: string | null
   id: string
+  // The image to open on, until the pane has it by index. The index came from
+  // another listing, which may not have been in its final order yet.
+  startImagePath?: string
 }
 
 // A folder identity before the queue mints its id. `Omit` rather than a fresh
@@ -32,11 +35,12 @@ export interface WorkspaceContextValue {
   // here or in another window.
   addPaneAndFill: () => void
   // Queue a folder by path (reusing the entry if already queued) and open it in
-  // the named pane at `imageIndex`.
+  // the named pane at `imageIndex`, or on `imagePath` when its listing has it.
   assignFolderPathToPane: (
     paneId: string,
     folder: UnqueuedFolder,
     imageIndex?: number,
+    imagePath?: string,
   ) => void
   assignFolderToPane: (
     paneId: string,

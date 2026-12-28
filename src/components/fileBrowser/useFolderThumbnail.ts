@@ -36,7 +36,14 @@ const useFolderThumbnail = (
 
     let isCancelled = false
 
-    Promise.resolve(window.api.findFirstImage(folderPath))
+    // The walk stops once this tile is gone (its folder closed, or it scrolled
+    // away), so it cannot hold up the folder opened next.
+    Promise.resolve(
+      window.api.findFirstImage(
+        folderPath,
+        () => !isCancelled,
+      ),
+    )
       .then((image) => {
         if (!isCancelled) {
           setThumbnail({ image, isResolved: true })

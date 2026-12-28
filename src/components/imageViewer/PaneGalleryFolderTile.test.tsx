@@ -34,7 +34,6 @@ const fakeLoaderState: ImageLoaderState = {
   imageDomElements: {},
   priorityQueue: {},
   processingQueue: {},
-  referenceCounts: {},
   standbyQueue: {},
 }
 

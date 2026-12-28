@@ -20,7 +20,10 @@ const useFolderImageCount = (
     let isCancelled = false
 
     Promise.resolve(
-      window.api.countFolderImages(folderPath),
+      window.api.countFolderImages(
+        folderPath,
+        () => !isCancelled,
+      ),
     )
       .then((value) => {
         if (!isCancelled) {

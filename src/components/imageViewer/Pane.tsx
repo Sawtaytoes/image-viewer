@@ -87,19 +87,51 @@ const Pane = ({
     isWatchingForChanges: true,
   })
 
-  const { imageFiles } = folderListing
+  const { hasLoaded, imageFiles } = folderListing
 
+  const hasImages = imageFiles.length > 0
+
+  // Nothing to step through until the folder is listed, and an index set then
+  // would drop `startImagePath`.
   const setCurrentIndex = useCallback(
     (index: number) => {
-      setPaneIndex(pane.id, index)
+      if (hasImages) {
+        setPaneIndex(pane.id, index)
+      }
     },
-    [pane.id, setPaneIndex],
+    [hasImages, pane.id, setPaneIndex],
   )
+
+  const { startImagePath } = pane
+
+  const startIndex = startImagePath
+    ? imageFiles.findIndex(
+        ({ path }) => path === startImagePath,
+      )
+    : -1
+
+  // Once the folder is listed, the pane keeps its place by index like any other,
+  // even when the image is no longer in it.
+  useEffect(() => {
+    if (startImagePath && hasLoaded) {
+      setPaneIndex(
+        pane.id,
+        startIndex >= 0 ? startIndex : pane.currentIndex,
+      )
+    }
+  }, [
+    hasLoaded,
+    pane.currentIndex,
+    pane.id,
+    setPaneIndex,
+    startImagePath,
+    startIndex,
+  ])
 
   const currentIndex = useLiveImageIndex(
     folder?.path,
     imageFiles,
-    pane.currentIndex,
+    startIndex >= 0 ? startIndex : pane.currentIndex,
     setCurrentIndex,
   )
 
@@ -157,7 +189,11 @@ const Pane = ({
   // Tapping an image in the gallery loads its folder into this column (queued
   // if new) and jumps to that image, then drops back to the single-image view.
   const openImageFromGallery = useCallback(
-    (browsePath: string, imageIndex: number) => {
+    (
+      browsePath: string,
+      imageIndex: number,
+      imagePath: string,
+    ) => {
       assignFolderPathToPane(
         pane.id,
         {
@@ -165,6 +201,7 @@ const Pane = ({
           path: browsePath,
         },
         imageIndex,
+        imagePath,
       )
 
       setGalleryBrowsePath(null)
@@ -208,8 +245,17 @@ const Pane = ({
     onOpenMenu: openMenu,
   })
 
+  // The tapped image shows at once; its folder's listing can follow.
+  const startImage =
+    startImagePath && !hasLoaded
+      ? {
+          name: window.api.path.basename(startImagePath),
+          path: startImagePath,
+        }
+      : undefined
+
   const currentImage = folder
-    ? imageFiles[currentIndex]
+    ? (imageFiles[currentIndex] ?? startImage)
     : undefined
 
   return (
@@ -242,8 +288,8 @@ const Pane = ({
             goToPreviousImage={goToPreviousImage}
             imageFileName={currentImage.name}
             imageFilePath={currentImage.path}
-            isAtBeginning={isAtBeginning}
-            isAtEnd={isAtEnd}
+            isAtBeginning={hasImages && isAtBeginning}
+            isAtEnd={hasImages && isAtEnd}
             onCenterHold={openGallery}
             onCenterTap={openMenu}
           />

@@ -149,6 +149,7 @@ export const createReduxObservable = ({
   return {
     createStateObservable,
     dispatchReduxAction,
+    getState: () => state$.value,
     onHotReload,
     reduxObservable$: from(epics).pipe(
       filter((epic) => !Object.is(typeof epic, "boolean")),
