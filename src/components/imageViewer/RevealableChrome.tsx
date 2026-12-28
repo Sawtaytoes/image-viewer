@@ -288,6 +288,7 @@ const RevealableChrome = ({
           path: filePath,
         },
         Math.max(0, legacyIndex),
+        imageFilePath,
       )
 
       leaveImageViewer()

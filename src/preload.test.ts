@@ -380,6 +380,52 @@ describe("readDirectory", () => {
     }
   })
 
+  test("hands over the names before it reads any date", async () => {
+    writeFile("one.jpg")
+
+    const statSpy = vi.spyOn(fs.promises, "stat")
+
+    try {
+      const onNamesRead = vi.fn(() => {
+        expect(statSpy).not.toHaveBeenCalled()
+      })
+
+      const entries = await api.readDirectory(workPath, {
+        onNamesRead,
+        withModifiedTime: true,
+      })
+
+      expect(onNamesRead).toHaveBeenCalledExactlyOnceWith([
+        { ...entries[0], modifiedTime: 0 },
+      ])
+      expect(entries[0].modifiedTime).toBeGreaterThan(0)
+    } finally {
+      statSpy.mockRestore()
+    }
+  })
+
+  test("stops reading dates once the folder is no longer needed", async () => {
+    for (let index = 0; index < 20; index += 1) {
+      writeFile(`item-${index}.jpg`)
+    }
+
+    const statSpy = vi.spyOn(fs.promises, "stat")
+
+    try {
+      await expect(
+        api.readDirectory(workPath, {
+          isInitialRead: true,
+          isStillNeeded: () =>
+            statSpy.mock.calls.length < 4,
+          withModifiedTime: true,
+        }),
+      ).rejects.toMatchObject({ name: "AbortError" })
+      expect(statSpy).toHaveBeenCalledTimes(4)
+    } finally {
+      statSpy.mockRestore()
+    }
+  })
+
   test("rejects a folder that does not exist", async () => {
     await expect(
       api.readDirectory(path.join(workPath, "missing")),
@@ -438,6 +484,69 @@ describe("countFolderImages", () => {
     await expect(
       api.countFolderImages(path.join(workPath, "album")),
     ).resolves.toBe(2)
+  })
+})
+
+describe("folder tile walks", () => {
+  test("leave disk workers free, and stop once their tiles are gone", async () => {
+    for (let index = 0; index < 8; index += 1) {
+      writeFile(`album-${index}/a/b/c/deep.jpg`)
+    }
+
+    const readFolder = fs.promises.readdir.bind(fs.promises)
+
+    let activeReads = 0
+    let maxActiveReads = 0
+    let isOpen = true
+
+    const readdirSpy = vi
+      .spyOn(fs.promises, "readdir")
+      .mockImplementation((async (
+        folderPath: fs.PathLike,
+      ) => {
+        activeReads += 1
+        maxActiveReads = Math.max(
+          maxActiveReads,
+          activeReads,
+        )
+
+        await new Promise((resolve) => {
+          setTimeout(resolve, 5)
+        })
+        activeReads -= 1
+
+        return readFolder(folderPath, {
+          withFileTypes: true,
+        })
+      }) as unknown as typeof fs.promises.readdir)
+
+    try {
+      const walks = Array.from({ length: 8 }, (_, index) =>
+        path.join(workPath, `album-${index}`),
+      ).flatMap((folderPath) => [
+        api.findFirstImage(folderPath, () => isOpen),
+        api.countFolderImages(folderPath, () => isOpen),
+      ])
+
+      await vi.waitFor(() => {
+        expect(
+          readdirSpy.mock.calls.length,
+        ).toBeGreaterThan(5)
+      })
+      isOpen = false
+
+      const readsWhenClosed = readdirSpy.mock.calls.length
+
+      await Promise.all(walks)
+
+      expect(readdirSpy).toHaveBeenCalledTimes(
+        readsWhenClosed,
+      )
+      // Two thumbnails and one count, out of Node's four workers.
+      expect(maxActiveReads).toBe(3)
+    } finally {
+      readdirSpy.mockRestore()
+    }
   })
 })
 

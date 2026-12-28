@@ -91,8 +91,10 @@ const FileSystemProvider = ({
     addedPaths,
     directories: listedDirectories,
     imageFiles,
+    isAwaitingDates,
     isLoading,
   } = useFolderListing(filePath, {
+    isShowingNamesFirst: true,
     isWatchingForChanges: panes.length === 0,
   })
 
@@ -108,6 +110,7 @@ const FileSystemProvider = ({
         directories,
         filePath,
         imageFiles,
+        isAwaitingDates,
         isLoading,
         isRootFilePath,
         navigateUpFolderTree,
@@ -118,6 +121,7 @@ const FileSystemProvider = ({
         directories,
         filePath,
         imageFiles,
+        isAwaitingDates,
         isLoading,
         isRootFilePath,
         navigateUpFolderTree,

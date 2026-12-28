@@ -160,7 +160,11 @@ describe("PaneGallery (in-pane gallery)", () => {
 
     fireEvent.click(secondImage)
 
-    expect(onOpenImage).toHaveBeenCalledWith(FOLDER_PATH, 1)
+    expect(onOpenImage).toHaveBeenCalledWith(
+      FOLDER_PATH,
+      1,
+      "/cats/cat-02.bmp",
+    )
   })
 
   test("drills into a subfolder when its tile is tapped", async () => {
@@ -347,7 +351,11 @@ test("gallery selection uses the pane's live snapshot while a change read is del
     fireEvent.click(
       await screen.findByAltText("cat-03.bmp"),
     )
-    expect(onOpenImage).toHaveBeenCalledWith(FOLDER_PATH, 2)
+    expect(onOpenImage).toHaveBeenCalledWith(
+      FOLDER_PATH,
+      2,
+      "/cats/cat-03.bmp",
+    )
     expect(
       hook.result.current.listing.imageFiles[
         hook.result.current.currentIndex

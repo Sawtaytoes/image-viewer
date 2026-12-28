@@ -260,6 +260,7 @@ describe("RevealableChrome", () => {
       "pane-1",
       { name: "Landscapes", path: "/Landscapes" },
       1,
+      "/Landscapes/b.bmp",
     )
     expect(leaveImageViewer).toHaveBeenCalledTimes(1)
     // ...then the requested new column is added.

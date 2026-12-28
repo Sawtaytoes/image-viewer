@@ -24,9 +24,11 @@ declare global {
       // File/folder path the window was launched with ("" when none).
       cliFilePath: string
       // Total images anywhere under `folderPath` (bounded breadth-first walk),
-      // for the per-folder image-count badge.
+      // for the per-folder image-count badge. `isStillNeeded` is asked before
+      // each folder is read; false ends the walk early.
       countFolderImages: (
         folderPath: string,
+        isStillNeeded?: () => boolean,
       ) => Promise<number>
       // Open another window: pointed at a file/folder, or spawned onto a display
       // (`displayId`) sharing the live queue (`spawnedViewer`).
@@ -140,9 +142,11 @@ declare global {
       deleteItems: DeleteItemsApi
       // The first image anywhere under `folderPath` (breadth-first), or null
       // when the folder holds no images at any depth — i.e. isn't a gallery.
-      // Doubles as a folder's thumbnail source.
+      // Doubles as a folder's thumbnail source. `isStillNeeded` is asked before
+      // each folder is read; false ends the walk early.
       findFirstImage: (
         folderPath: string,
+        isStillNeeded?: () => boolean,
       ) => Promise<ImageFile | null>
       // Session-only "resume where I left off" index for a folder path, shared
       // across windows. Resolves to the stored index, or null when none.
@@ -158,10 +162,17 @@ declare global {
       // so large folders list instantly. `isUsingModifiedTimeCache` lets
       // background reconciliations reuse cached `mtime` values for unchanged
       // entries and stat only newly added or watcher-invalidated entries.
+      // `onNamesRead` gets the listing without dates before the stats start.
+      // `isInitialRead` marks a folder being opened, whose stats get more
+      // workers than a background read. Once `isStillNeeded` returns false the
+      // stats stop and the read rejects with an `AbortError`.
       readDirectory: (
         directoryPath: string,
         options?: {
+          isInitialRead?: boolean
+          isStillNeeded?: () => boolean
           isUsingModifiedTimeCache?: boolean
+          onNamesRead?: (entries: DirectoryEntry[]) => void
           // eslint-disable-next-line @typescript-eslint/naming-convention -- matches the preload's runtime option name
           withModifiedTime?: boolean
         },
