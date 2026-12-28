@@ -46,7 +46,9 @@ import DateGroupedGrid, {
 } from "./DateGroupedGrid"
 import Directory from "./Directory"
 import DirectoryControls from "./DirectoryControls"
-import groupEntriesByDate from "./dateGroups"
+import groupEntriesByDate, {
+  groupEntriesAwaitingDates,
+} from "./dateGroups"
 import FileSystemContext from "./FileSystemContext"
 import ImageFile from "./ImageFile"
 import MultiSelectContext, {
@@ -137,6 +139,7 @@ const FileBrowser = () => {
     directories,
     filePath,
     imageFiles,
+    isAwaitingDates,
     isLoading,
     navigateUpFolderTree,
     setFilePath,
@@ -327,26 +330,31 @@ const FileBrowser = () => {
     // The explicit type argument on `map` is what keeps `kind` a literal:
     // without it the callback infers `string` and the entry stops being the
     // discriminated union `renderGroupedEntry` switches on.
-    const combinedEntries = sortDirectoryEntries(
-      [
-        ...directories.map<DateGroupedEntry>(
-          (directory) => ({
-            ...directory,
-            kind: "directory",
-          }),
-        ),
-        ...imageFiles.map<DateGroupedEntry>(
-          (imageFile) => ({
-            ...imageFile,
-            kind: "image",
-          }),
-        ),
-      ],
-      sortOrders.modifiedDesc,
-    )
+    const entries = [
+      ...directories.map<DateGroupedEntry>((directory) => ({
+        ...directory,
+        kind: "directory",
+      })),
+      ...imageFiles.map<DateGroupedEntry>((imageFile) => ({
+        ...imageFile,
+        kind: "image",
+      })),
+    ]
 
-    return groupEntriesByDate(combinedEntries)
-  }, [directories, imageFiles, isGroupedView])
+    return isAwaitingDates
+      ? groupEntriesAwaitingDates(entries)
+      : groupEntriesByDate(
+          sortDirectoryEntries(
+            entries,
+            sortOrders.modifiedDesc,
+          ),
+        )
+  }, [
+    directories,
+    imageFiles,
+    isAwaitingDates,
+    isGroupedView,
+  ])
 
   const renderGroupedEntry = useCallback(
     (entry: DateGroupedEntry): ReactNode =>
@@ -885,9 +893,9 @@ const FileBrowser = () => {
           ref={virtualizedListContainerRef}
         >
           {isLoading ? (
-            // Centered spinner shown while a folder's listing is still being
-            // read, so a large folder (especially one sorted by date, which
-            // stats every file) reads as "loading" rather than a blank window.
+            // Centered spinner shown until a folder's names are read, so a slow
+            // drive reads as "loading" rather than a blank window. Dates do not
+            // hold the listing back: see `isAwaitingDates`.
             <div className="flex h-full w-full items-center justify-center after:h-9 after:w-9 after:animate-spinner after:rounded-full after:border-4 after:border-border-default after:border-t-content-primary after:content-['']" />
           ) : isSearching &&
             isSearchPending &&

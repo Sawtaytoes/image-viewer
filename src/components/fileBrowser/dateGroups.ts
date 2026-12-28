@@ -50,7 +50,7 @@ export interface DateGroupBoundaries {
 // carries a `kind`, a `path`, …) survives the grouping.
 export interface DateGroup<EntryType> {
   items: EntryType[]
-  key: DateGroupKey
+  key: DateGroupKey | "awaitingDates"
   label: string
 }
 
@@ -171,10 +171,23 @@ const groupEntriesByDate = <
     }))
 }
 
+// The one group a date-sorted folder shows while its dates are being read, in
+// the order given. Its label says why there are no date headings yet.
+const groupEntriesAwaitingDates = <EntryType>(
+  entries: EntryType[],
+): DateGroup<EntryType>[] => [
+  {
+    items: entries,
+    key: "awaitingDates",
+    label: "Sorting by date…",
+  },
+]
+
 export {
   dateGroupLabels,
   getDateGroupBoundaries,
   getDateGroupKey,
+  groupEntriesAwaitingDates,
   groupEntriesByDate,
   orderedDateGroupKeys,
 }

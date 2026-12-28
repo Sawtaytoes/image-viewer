@@ -44,19 +44,39 @@ const areDirectoryContentsEqual = (
   return true
 }
 
+// How long the first dates may take before the listing shows without them. A
+// folder that is quick to date then opens straight in date order.
+const namesFirstDelayMs = 200
+
 export interface FolderListing {
   directories: ImageFile[]
   imageFiles: ImageFile[]
+  // Sorted by date, but the dates are still being read: the entries are in name
+  // order and will be sorted again. An index into them does not last.
+  isAwaitingDates: boolean
   isLoading: boolean
   addedPaths: ReadonlySet<string>
+  // This folder's final listing has arrived at least once.
+  hasLoaded: boolean
   refresh: () => void
 }
 
 const useFolderListing = (
   folderPath = "",
   {
+    isPaused = false,
+    isShowingNamesFirst = false,
     isWatchingForChanges = false,
-  }: { isWatchingForChanges?: boolean } = {},
+  }: {
+    // Something covers this listing: read nothing, not even the rest of its
+    // first listing, until it shows again.
+    isPaused?: boolean
+    // Show a date-sorted folder by name until its dates are read, instead of
+    // showing nothing. Only for galleries: an image pane keeps its place by
+    // index, so it has to wait for the final order.
+    isShowingNamesFirst?: boolean
+    isWatchingForChanges?: boolean
+  } = {},
 ): FolderListing => {
   const { sortOrdersByFolder } = useContext(SettingsContext)
   const hasModifiedTimeSort =
@@ -72,17 +92,19 @@ const useFolderListing = (
     contents: DirectoryEntry[]
     addedPaths: ReadonlySet<string>
     hasLoaded: boolean
+    isAwaitingDates: boolean
   }>({
     path: folderPath,
     contents: initialDirectoryContents,
     addedPaths: initialAddedPaths,
     hasLoaded: false,
+    isAwaitingDates: false,
   })
   const [isLoading, setIsLoading] = useState(
     Boolean(folderPath),
   )
   // Tracks which `(folderPath, hasModifiedTimeSort, revision)` snapshot has
-  // already loaded so pausing/resuming `isWatchingForChanges` on the same
+  // already loaded so pausing and resuming on the same
   // folder (e.g. opening/closing the multi-pane viewer) does not flash a
   // loading spinner or trigger a redundant read when pausing.
   const lastLoadedKeyRef = useRef("")
@@ -105,14 +127,44 @@ const useFolderListing = (
 
     setListing((previous) =>
       previous.path === folderPath
-        ? previous
+        ? {
+            ...previous,
+            // Back to the name order before the dates arrived: nothing is
+            // awaited any more.
+            isAwaitingDates:
+              previous.isAwaitingDates &&
+              hasModifiedTimeSort,
+          }
         : {
             path: folderPath,
             contents: initialDirectoryContents,
             addedPaths: initialAddedPaths,
             hasLoaded: false,
+            isAwaitingDates: false,
           },
     )
+
+    if (isPaused) return undefined
+
+    let namesFirstTimer: number | undefined
+
+    const showNamesFirst = (contents: DirectoryEntry[]) => {
+      if (isCancelled) return
+      namesFirstTimer = window.setTimeout(() => {
+        // A folder that already loaded keeps its own entries, so the "New"
+        // markers still compare against them.
+        setListing((previous) =>
+          previous.hasLoaded
+            ? { ...previous, isAwaitingDates: true }
+            : {
+                ...previous,
+                contents,
+                isAwaitingDates: true,
+              },
+        )
+        setIsLoading(false)
+      }, namesFirstDelayMs)
+    }
 
     // Serialize reads: a change during a slow read schedules one more read.
     // Navigation cancels the old effect, so a late result cannot replace it.
@@ -129,10 +181,26 @@ const useFolderListing = (
         const readOptions =
           hasModifiedTimeSort && isReconcile
             ? {
+                isStillNeeded: () => !isCancelled,
                 isUsingModifiedTimeCache: true,
                 withModifiedTime: true,
               }
-            : { withModifiedTime: hasModifiedTimeSort }
+            : {
+                withModifiedTime: hasModifiedTimeSort,
+                ...(hasModifiedTimeSort && {
+                  // Only the read that opens the folder. A later full read
+                  // updates a gallery that is already on screen.
+                  isInitialRead:
+                    lastLoadedKeyRef.current !==
+                    fullReadKey,
+                  isStillNeeded: () => !isCancelled,
+                  ...(isShowingNamesFirst &&
+                    lastLoadedKeyRef.current !==
+                      fullReadKey && {
+                      onNamesRead: showNamesFirst,
+                    }),
+                }),
+              }
         const contents = await window.api.readDirectory(
           folderPath,
           readOptions,
@@ -148,7 +216,9 @@ const useFolderListing = (
                 contents,
               )
             )
-              return previous
+              return previous.isAwaitingDates
+                ? { ...previous, isAwaitingDates: false }
+                : previous
             const knownPaths = new Set(
               previous.contents.map(
                 (entry) => entry.filePath,
@@ -169,12 +239,14 @@ const useFolderListing = (
               contents,
               addedPaths,
               hasLoaded: true,
+              isAwaitingDates: false,
             }
           })
         }
       } catch {
         // Keep the last successful listing through a temporary disconnect.
       } finally {
+        window.clearTimeout(namesFirstTimer)
         isReading = false
         if (!isCancelled) {
           setIsLoading(false)
@@ -236,6 +308,7 @@ const useFolderListing = (
 
     return () => {
       isCancelled = true
+      window.clearTimeout(namesFirstTimer)
       stopWatching?.()
       window.clearInterval(timer)
       if (isWatchingForChanges && folderPath) {
@@ -248,6 +321,8 @@ const useFolderListing = (
   }, [
     folderPath,
     hasModifiedTimeSort,
+    isPaused,
+    isShowingNamesFirst,
     isWatchingForChanges,
     revision,
   ])
@@ -261,11 +336,16 @@ const useFolderListing = (
   return {
     directories,
     imageFiles,
+    isAwaitingDates:
+      listing.path === folderPath &&
+      listing.isAwaitingDates,
     isLoading,
     addedPaths:
       listing.path === folderPath
         ? listing.addedPaths
         : initialAddedPaths,
+    hasLoaded:
+      listing.path === folderPath && listing.hasLoaded,
     refresh,
   }
 }

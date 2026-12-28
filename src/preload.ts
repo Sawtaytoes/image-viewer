@@ -2,6 +2,9 @@ import fs from "node:fs"
 import path from "node:path"
 import { contextBridge, ipcRenderer } from "electron"
 
+import createSlotGate, {
+  type SlotGate,
+} from "./createSlotGate"
 import type { DeleteItemsApi } from "./deleting/deleteItems"
 import { createFakeFileSystem } from "./fakeFileSystem"
 import getImageMimeType, {
@@ -11,7 +14,6 @@ import type {
   DirectoryEntry,
   FolderMatch,
   ImageBytes,
-  ImageFile,
   PathStat,
   QueuedFolder,
   SavedQueue,
@@ -121,60 +123,51 @@ const statPath = (targetPath: string): PathStat => {
   }
 }
 
-// Shared process-wide concurrency gate for directory `stat` calls.
-// Node's default libuv threadpool has 4 workers and the image loader runs up to
-// 2 downloads at once (`processQueueEpic.ts`). Capping aggregate `stat` calls
-// across ALL overlapping `readDirectory` calls to 1 while disk image reads are
-// active leaves 3 libuv workers for image reads (preventing "next" stalls)
-// while still guaranteeing bounded forward progress so sustained thumbnail
-// downloads can never starve directory listings or live-folder reconciliation.
-// When no disk image read is active, directory stats scale up to 2.
-const maxConcurrentDirectoryStatsIdle = 2
-const maxConcurrentDirectoryStatsDuringImageRead = 1
+// Limits on the folder reads that share Node's four libuv workers with image
+// reads (up to 2 at once, `processQueueEpic.ts`). A read past a limit waits its
+// turn here instead of in the worker queue, where an image or a newly opened
+// folder would have to wait behind it.
+//
+// Dates (`stat` per entry) for a folder already on screen are background work:
+// one at a time while an image is loading, so paging to the next image never
+// stalls, and never zero, so image loads cannot starve a live folder.
+const maxBackgroundStatsIdle = 2
+const maxBackgroundStatsDuringImageRead = 1
+
+// Dates for a folder being opened are what the user is waiting for, so they
+// take every worker that images do not need.
+const maxInitialStatsIdle = 4
+const maxInitialStatsDuringImageRead = 2
+
+// Folder tiles: a thumbnail matters more than a count, so counts step back
+// while any thumbnail is still being looked for.
+const maxThumbnailReads = 2
+const maxCountReadsIdle = 2
+const maxCountReadsDuringThumbnails = 1
 
 let activeImageReadCount = 0
-let activeDirectoryStatCount = 0
-const directoryStatWaiters: (() => void)[] = []
 
-const getDirectoryStatConcurrencyLimit = (): number =>
+const backgroundStatGate = createSlotGate(() =>
   activeImageReadCount > 0
-    ? maxConcurrentDirectoryStatsDuringImageRead
-    : maxConcurrentDirectoryStatsIdle
+    ? maxBackgroundStatsDuringImageRead
+    : maxBackgroundStatsIdle,
+)
 
-const drainDirectoryStatQueue = () => {
-  const limit = getDirectoryStatConcurrencyLimit()
+const initialStatGate = createSlotGate(() =>
+  activeImageReadCount > 0
+    ? maxInitialStatsDuringImageRead
+    : maxInitialStatsIdle,
+)
 
-  while (
-    activeDirectoryStatCount < limit &&
-    directoryStatWaiters.length > 0
-  ) {
-    activeDirectoryStatCount += 1
-    directoryStatWaiters.shift()?.()
-  }
-}
+const thumbnailReadGate = createSlotGate(
+  () => maxThumbnailReads,
+)
 
-const acquireDirectoryStatSlot = (): Promise<void> => {
-  if (
-    activeDirectoryStatCount <
-    getDirectoryStatConcurrencyLimit()
-  ) {
-    activeDirectoryStatCount += 1
-
-    return Promise.resolve()
-  }
-
-  return new Promise((resolve) => {
-    directoryStatWaiters.push(resolve)
-  })
-}
-
-const releaseDirectoryStatSlot = () => {
-  activeDirectoryStatCount = Math.max(
-    0,
-    activeDirectoryStatCount - 1,
-  )
-  drainDirectoryStatQueue()
-}
+const countReadGate = createSlotGate(() =>
+  thumbnailReadGate.getIsBusy()
+    ? maxCountReadsDuringThumbnails
+    : maxCountReadsIdle,
+)
 
 const beginImageRead = () => {
   activeImageReadCount += 1
@@ -186,7 +179,8 @@ const endImageRead = () => {
     activeImageReadCount - 1,
   )
 
-  drainDirectoryStatQueue()
+  initialStatGate.drain()
+  backgroundStatGate.drain()
 }
 
 // Bounded LRU of normalized directory path → (entry fileName → cached mtime).
@@ -239,19 +233,23 @@ const rememberDirectoryModifiedTimes = (
 // mtime — getting it costs a `stat` per entry. Only the `modifiedDesc` sort
 // needs mtime, so the renderer opts in via `withModifiedTime`; the default name
 // sort skips the stats entirely and resolves from the single `readdir`. When
-// stats are needed, they share a global concurrency cap (1 while disk image
-// reads are active so image loads keep 3 of Node's 4 libuv workers without
-// starving listings, scaling up to 2 when idle); background reconciliations
-// also pass `isUsingModifiedTimeCache` to reuse fresh cached mtimes (bounded
-// by a 30 s TTL) and stat only additions, watcher-invalidated names, or
-// expired entries.
+// stats are needed, `onNamesRead` hands over the listing without dates first,
+// so a large folder can show at once; `isInitialRead` marks the read of a folder
+// being opened, which gets more workers than a background one (see the gates
+// above); `isStillNeeded` stops the stats once the folder is closed, and the
+// read then rejects with an `AbortError`. Background reconciliations pass
+// `isUsingModifiedTimeCache` to reuse fresh cached mtimes (bounded by a 30 s
+// TTL) and stat only additions, watcher-invalidated names, or expired entries.
 // An unreadable entry (permission, broken symlink) keeps `modifiedTime: 0` so
 // it sorts last rather than failing the whole listing.
 const readDirectory: Window["api"]["readDirectory"] =
   async (
     directoryPath,
     {
+      isInitialRead = false,
+      isStillNeeded,
       isUsingModifiedTimeCache = false,
+      onNamesRead,
       withModifiedTime: isModifiedTimeIncluded = false,
     } = {},
   ) => {
@@ -263,15 +261,20 @@ const readDirectory: Window["api"]["readDirectory"] =
       },
     )
 
-    if (!isModifiedTimeIncluded) {
-      return entries.map((entry) => ({
+    const getEntriesWithoutDates = () =>
+      entries.map((entry) => ({
         fileName: entry.name,
         filePath: path.join(directoryPath, entry.name),
         isDirectory: entry.isDirectory(),
         isFile: entry.isFile(),
         modifiedTime: 0,
       }))
+
+    if (!isModifiedTimeIncluded) {
+      return getEntriesWithoutDates()
     }
+
+    onNamesRead?.(getEntriesWithoutDates())
 
     const normalizedDirectoryPath =
       path.resolve(directoryPath)
@@ -312,19 +315,23 @@ const readDirectory: Window["api"]["readDirectory"] =
       }
     })
 
-    let nextCursor = 0
+    const statGate = isInitialRead
+      ? initialStatGate
+      : backgroundStatGate
 
+    let nextCursor = 0
+    let isCanceled = false
+
+    // Each worker asks for one slot at a time, so folders read at the same time
+    // take turns.
     const statWorker = async () => {
-      while (nextCursor < indicesToStat.length) {
+      while (
+        !isCanceled &&
+        nextCursor < indicesToStat.length
+      ) {
         const entryIndex = indicesToStat[nextCursor]
 
         nextCursor += 1
-
-        if (entryIndex === undefined) {
-          break
-        }
-
-        await acquireDirectoryStatSlot()
 
         const entry = entries[entryIndex]
         const filePath = path.join(
@@ -332,20 +339,29 @@ const readDirectory: Window["api"]["readDirectory"] =
           entry.name,
         )
 
-        let modifiedTime = 0
+        const modifiedTime = await statGate.run(
+          async () => {
+            if (isStillNeeded && !isStillNeeded()) {
+              isCanceled = true
 
-        try {
-          modifiedTime = (await fs.promises.stat(filePath))
-            .mtimeMs
-          nextModifiedTimes.set(entry.name, {
-            cachedAtMs: Date.now(),
-            modifiedTime,
-          })
-        } catch {
-          modifiedTime = 0
-        } finally {
-          releaseDirectoryStatSlot()
-        }
+              return 0
+            }
+
+            try {
+              const { mtimeMs } =
+                await fs.promises.stat(filePath)
+
+              nextModifiedTimes.set(entry.name, {
+                cachedAtMs: Date.now(),
+                modifiedTime: mtimeMs,
+              })
+
+              return mtimeMs
+            } catch {
+              return 0
+            }
+          },
+        )
 
         results[entryIndex] = {
           fileName: entry.name,
@@ -357,18 +373,22 @@ const readDirectory: Window["api"]["readDirectory"] =
       }
     }
 
-    if (indicesToStat.length > 0) {
-      await Promise.all(
-        Array.from(
-          {
-            length: Math.min(
-              maxConcurrentDirectoryStatsIdle,
-              indicesToStat.length,
-            ),
-          },
-          statWorker,
-        ),
-      )
+    await Promise.all(
+      Array.from(
+        {
+          length: Math.min(
+            isInitialRead
+              ? maxInitialStatsIdle
+              : maxBackgroundStatsIdle,
+            indicesToStat.length,
+          ),
+        },
+        statWorker,
+      ),
+    )
+
+    if (isCanceled) {
+      throw createCanceledReadError()
     }
 
     // Only persist the snapshot when no watcher invalidation occurred mid-read,
@@ -464,126 +484,154 @@ const skippedDirectories = new Set([
 // stall the gallery — far above any real gallery's nesting.
 const maxDirectoriesScanned = 600
 
+// One step of a folder tile's walk: the names in `folderPath`, or null when it
+// cannot be read or the tile no longer needs it.
+const readTileFolder = (
+  gate: SlotGate,
+  folderPath: string,
+  isStillNeeded: (() => boolean) | undefined,
+): Promise<fs.Dirent[] | null> =>
+  gate
+    .run(() =>
+      isStillNeeded && !isStillNeeded()
+        ? Promise.resolve(null)
+        : fs.promises
+            .readdir(folderPath, { withFileTypes: true })
+            .catch(() => null),
+    )
+    // The count limit rises once no thumbnail is being looked for.
+    .finally(countReadGate.drain)
+
 // Breadth-first hunt for the first image anywhere under `folderPath`. The result
 // doubles as both the folder's thumbnail and the "is this a gallery?" test:
 // `null` means no images at any depth, so the folder isn't a gallery and can't
 // be queued. Bailing on the first hit keeps shallow, image-rich folders cheap;
-// the cap bounds the pathological case. Far lighter than `readDirectory`, which
-// stats every entry — this only reads names and stops early.
-const findFirstImage = async (
-  folderPath: string,
-): Promise<ImageFile | null> => {
-  const queue = [folderPath]
+// the cap bounds the pathological case. Far lighter than a dated
+// `readDirectory`, which stats every entry — this only reads names and stops
+// early. `isStillNeeded` ends the walk once its tile is gone, so the folder
+// opened next does not wait behind it.
+const findFirstImage: Window["api"]["findFirstImage"] =
+  async (folderPath, isStillNeeded) => {
+    const queue = [folderPath]
 
-  let scanned = 0
+    let scanned = 0
 
-  for (
-    let currentPath = queue.shift();
-    currentPath !== undefined &&
-    scanned < maxDirectoriesScanned;
-    currentPath = queue.shift()
-  ) {
-    scanned += 1
+    for (
+      let currentPath = queue.shift();
+      currentPath !== undefined &&
+      scanned < maxDirectoriesScanned;
+      currentPath = queue.shift()
+    ) {
+      scanned += 1
 
-    let entries: fs.Dirent[]
+      const entries = await readTileFolder(
+        thumbnailReadGate,
+        currentPath,
+        isStillNeeded,
+      )
 
-    try {
-      entries = await fs.promises.readdir(currentPath, {
-        withFileTypes: true,
-      })
-    } catch {
-      continue
-    }
+      if (!entries) {
+        // The tile is gone: leave the rest of its folders unread.
+        if (isStillNeeded && !isStillNeeded()) {
+          break
+        }
 
-    const imageNames: string[] = []
-    const subdirectories: string[] = []
-
-    for (const entry of entries) {
-      if (
-        entry.isFile() &&
-        imageExtensions.has(
-          path.extname(entry.name).toLowerCase(),
-        )
-      ) {
-        imageNames.push(entry.name)
-      } else if (
-        entry.isDirectory() &&
-        !skippedDirectories.has(entry.name.toLowerCase())
-      ) {
-        subdirectories.push(
-          path.join(currentPath, entry.name),
-        )
+        continue
       }
-    }
 
-    // Name-ascending so the thumbnail is stable rather than readdir-order.
-    const [firstImageName] = imageNames.sort(
-      (left, right) => left.localeCompare(right),
-    )
+      const imageNames: string[] = []
+      const subdirectories: string[] = []
 
-    if (firstImageName !== undefined) {
-      return {
-        name: firstImageName,
-        path: path.join(currentPath, firstImageName),
+      for (const entry of entries) {
+        if (
+          entry.isFile() &&
+          imageExtensions.has(
+            path.extname(entry.name).toLowerCase(),
+          )
+        ) {
+          imageNames.push(entry.name)
+        } else if (
+          entry.isDirectory() &&
+          !skippedDirectories.has(entry.name.toLowerCase())
+        ) {
+          subdirectories.push(
+            path.join(currentPath, entry.name),
+          )
+        }
       }
+
+      // Name-ascending so the thumbnail is stable rather than readdir-order.
+      const [firstImageName] = imageNames.sort(
+        (left, right) => left.localeCompare(right),
+      )
+
+      if (firstImageName !== undefined) {
+        return {
+          name: firstImageName,
+          path: path.join(currentPath, firstImageName),
+        }
+      }
+
+      queue.push(...subdirectories)
     }
 
-    queue.push(...subdirectories)
+    return null
   }
-
-  return null
-}
 
 // Counts every image under `folderPath` (at any depth), reusing
 // `findFirstImage`'s bounded breadth-first walk but without the early bail —
 // names only, no per-entry stat, capped the same way so a deep tree can't stall.
 // Powers the per-folder image-count badge; callers gate it on visibility so only
-// on-screen tiles pay for it.
-const countFolderImages = async (
-  folderPath: string,
-): Promise<number> => {
-  const queue = [folderPath]
+// on-screen tiles pay for it, and `isStillNeeded` ends the walk with its tile.
+const countFolderImages: Window["api"]["countFolderImages"] =
+  async (folderPath, isStillNeeded) => {
+    const queue = [folderPath]
 
-  let scanned = 0
-  let count = 0
+    let scanned = 0
+    let count = 0
 
-  for (
-    let currentPath = queue.shift();
-    currentPath !== undefined &&
-    scanned < maxDirectoriesScanned;
-    currentPath = queue.shift()
-  ) {
-    scanned += 1
+    for (
+      let currentPath = queue.shift();
+      currentPath !== undefined &&
+      scanned < maxDirectoriesScanned;
+      currentPath = queue.shift()
+    ) {
+      scanned += 1
 
-    let entries: fs.Dirent[]
+      const entries = await readTileFolder(
+        countReadGate,
+        currentPath,
+        isStillNeeded,
+      )
 
-    try {
-      entries = await fs.promises.readdir(currentPath, {
-        withFileTypes: true,
-      })
-    } catch {
-      continue
-    }
+      if (!entries) {
+        // The tile is gone: leave the rest of its folders unread.
+        if (isStillNeeded && !isStillNeeded()) {
+          break
+        }
 
-    for (const entry of entries) {
-      if (
-        entry.isFile() &&
-        imageExtensions.has(
-          path.extname(entry.name).toLowerCase(),
-        )
-      ) {
-        count += 1
-      } else if (
-        entry.isDirectory() &&
-        !skippedDirectories.has(entry.name.toLowerCase())
-      ) {
-        queue.push(path.join(currentPath, entry.name))
+        continue
+      }
+
+      for (const entry of entries) {
+        if (
+          entry.isFile() &&
+          imageExtensions.has(
+            path.extname(entry.name).toLowerCase(),
+          )
+        ) {
+          count += 1
+        } else if (
+          entry.isDirectory() &&
+          !skippedDirectories.has(entry.name.toLowerCase())
+        ) {
+          queue.push(path.join(currentPath, entry.name))
+        }
       }
     }
-  }
 
-  return count
-}
+    return count
+  }
 
 // Caps for the recursive folder search below: bound a deep tree so a search
 // started high up can't walk forever, and keep the result set sane for the list.

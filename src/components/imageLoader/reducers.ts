@@ -5,7 +5,6 @@ import imageDomElementsReducer from "./imageDomElementsReducer"
 import type { ImageLoaderAction } from "./imageLoaderActions"
 import priorityQueueReducer from "./priorityQueueReducer"
 import processingQueueReducer from "./processingQueueReducer"
-import referenceCountsReducer from "./referenceCountsReducer"
 import standbyQueueReducer from "./standbyQueueReducer"
 
 // The whole image-loader store. Every slice is a flat map keyed by file path,
@@ -20,7 +19,6 @@ export interface ImageLoaderState {
   imageDomElements: Record<string, HTMLImageElement>
   priorityQueue: Record<string, boolean>
   processingQueue: Record<string, boolean>
-  referenceCounts: Record<string, number>
   standbyQueue: Record<string, boolean>
 }
 
@@ -89,10 +87,6 @@ const reducers: NamespaceReducerEntry[] = [
     processingQueueReducer,
   ),
   createNamespaceReducerEntry(
-    "referenceCounts",
-    referenceCountsReducer,
-  ),
-  createNamespaceReducerEntry(
     "standbyQueue",
     standbyQueueReducer,
   ),
@@ -109,7 +103,6 @@ export const initialState: ImageLoaderState = {
   imageDomElements: {},
   priorityQueue: {},
   processingQueue: {},
-  referenceCounts: {},
   standbyQueue: {},
 }
 
