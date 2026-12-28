@@ -180,14 +180,6 @@ export const removeImageDomElement =
     },
   )
 
-export const releaseFilePath = createNamespaceActionCreator<
-  FilePathPayload,
-  "filePath"
->({
-  actionType: "releaseFilePath",
-  namespaceIdentifier: "filePath",
-})
-
 export const resetDownloadedPercentage =
   createNamespaceActionCreator<
     ResetDownloadPercentagePayload,
@@ -196,14 +188,6 @@ export const resetDownloadedPercentage =
     actionType: "resetDownloadedPercentage",
     namespaceIdentifier: "filePath",
   })
-
-export const retainFilePath = createNamespaceActionCreator<
-  FilePathPayload,
-  "filePath"
->({
-  actionType: "retainFilePath",
-  namespaceIdentifier: "filePath",
-})
 
 export const startFilePathDownload =
   createNamespaceActionCreator<FilePathPayload, "filePath">(
