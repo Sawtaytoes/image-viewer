@@ -1,9 +1,17 @@
 # 2026-12-28 — A folder shows before its dates are read
 
 - **Status:** Locked
+- **Type:** Bug fix
+- **Supersedes:** —
+- **Superseded by:** —
 - **Date:** 2026-12-28
 - **Deciders:** Kevin (owner) + agent
 - **Source:** Owner report of slow folders after v2.17.3
+
+## Context
+
+The owner reported that some folders showed nothing for a long time, although the app used to
+fill in as it loaded. The folders sorted by "Newest" and the very large ones were affected.
 
 ## Decision (the rule)
 
