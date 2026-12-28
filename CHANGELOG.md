@@ -1,3 +1,10 @@
+## [2.18.4](https://github.com/Sawtaytoes/image-viewer/compare/v2.18.3...v2.18.4) (2026-12-28)
+
+
+### Bug Fixes
+
+* keep the image when a queue is saved while its folder sorts ([#75](https://github.com/Sawtaytoes/image-viewer/issues/75)) ([bbfe41b](https://github.com/Sawtaytoes/image-viewer/commit/bbfe41b54064784bf4f8aa523f2ac9b7b8a03503))
+
 ## [2.18.3](https://github.com/Sawtaytoes/image-viewer/compare/v2.18.2...v2.18.3) (2026-12-28)
 
 
