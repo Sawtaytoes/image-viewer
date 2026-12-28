@@ -93,6 +93,7 @@ const fillEmptyPanes = (
       ...pane,
       currentIndex: 0,
       folderId: nextFolder.id,
+      startImagePath: undefined,
     }
   })
 
@@ -603,6 +604,7 @@ const WorkspaceProvider = ({
               ...pane,
               currentIndex: 0,
               folderId: null,
+              startImagePath: undefined,
             }
           }
 

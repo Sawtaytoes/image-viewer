@@ -528,14 +528,20 @@ describe("folder tile walks", () => {
         api.countFolderImages(folderPath, () => isOpen),
       ])
 
-      await vi.waitFor(() => {
-        expect(
-          readdirSpy.mock.calls.length,
-        ).toBeGreaterThan(5)
-      })
+      await vi.waitFor(
+        () => {
+          expect(
+            readdirSpy.mock.calls.length,
+          ).toBeGreaterThan(5)
+        },
+        { interval: 1 },
+      )
       isOpen = false
 
       const readsWhenClosed = readdirSpy.mock.calls.length
+
+      // Of the 64 the walks would make, so there was something left to stop.
+      expect(readsWhenClosed).toBeLessThan(64)
 
       await Promise.all(walks)
 

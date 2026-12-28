@@ -56,15 +56,21 @@ export interface FolderListing {
   isAwaitingDates: boolean
   isLoading: boolean
   addedPaths: ReadonlySet<string>
+  // This folder's final listing has arrived at least once.
+  hasLoaded: boolean
   refresh: () => void
 }
 
 const useFolderListing = (
   folderPath = "",
   {
+    isPaused = false,
     isShowingNamesFirst = false,
     isWatchingForChanges = false,
   }: {
+    // Something covers this listing: read nothing, not even the rest of its
+    // first listing, until it shows again.
+    isPaused?: boolean
     // Show a date-sorted folder by name until its dates are read, instead of
     // showing nothing. Only for galleries: an image pane keeps its place by
     // index, so it has to wait for the final order.
@@ -98,7 +104,7 @@ const useFolderListing = (
     Boolean(folderPath),
   )
   // Tracks which `(folderPath, hasModifiedTimeSort, revision)` snapshot has
-  // already loaded so pausing/resuming `isWatchingForChanges` on the same
+  // already loaded so pausing and resuming on the same
   // folder (e.g. opening/closing the multi-pane viewer) does not flash a
   // loading spinner or trigger a redundant read when pausing.
   const lastLoadedKeyRef = useRef("")
@@ -121,7 +127,14 @@ const useFolderListing = (
 
     setListing((previous) =>
       previous.path === folderPath
-        ? previous
+        ? {
+            ...previous,
+            // Back to the name order before the dates arrived: nothing is
+            // awaited any more.
+            isAwaitingDates:
+              previous.isAwaitingDates &&
+              hasModifiedTimeSort,
+          }
         : {
             path: folderPath,
             contents: initialDirectoryContents,
@@ -130,6 +143,8 @@ const useFolderListing = (
             isAwaitingDates: false,
           },
     )
+
+    if (isPaused) return undefined
 
     let namesFirstTimer: number | undefined
 
@@ -166,6 +181,7 @@ const useFolderListing = (
         const readOptions =
           hasModifiedTimeSort && isReconcile
             ? {
+                isStillNeeded: () => !isCancelled,
                 isUsingModifiedTimeCache: true,
                 withModifiedTime: true,
               }
@@ -305,6 +321,7 @@ const useFolderListing = (
   }, [
     folderPath,
     hasModifiedTimeSort,
+    isPaused,
     isShowingNamesFirst,
     isWatchingForChanges,
     revision,
@@ -327,6 +344,8 @@ const useFolderListing = (
       listing.path === folderPath
         ? listing.addedPaths
         : initialAddedPaths,
+    hasLoaded:
+      listing.path === folderPath && listing.hasLoaded,
     refresh,
   }
 }

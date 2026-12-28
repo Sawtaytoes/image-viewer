@@ -485,20 +485,22 @@ const skippedDirectories = new Set([
 const maxDirectoriesScanned = 600
 
 // One step of a folder tile's walk: the names in `folderPath`, or null when it
-// cannot be read or the tile no longer needs it. A walk whose tile is gone gets
-// null for every folder it still had queued, without touching the disk.
+// cannot be read or the tile no longer needs it.
 const readTileFolder = (
   gate: SlotGate,
   folderPath: string,
   isStillNeeded: (() => boolean) | undefined,
 ): Promise<fs.Dirent[] | null> =>
-  gate.run(() =>
-    isStillNeeded && !isStillNeeded()
-      ? Promise.resolve(null)
-      : fs.promises
-          .readdir(folderPath, { withFileTypes: true })
-          .catch(() => null),
-  )
+  gate
+    .run(() =>
+      isStillNeeded && !isStillNeeded()
+        ? Promise.resolve(null)
+        : fs.promises
+            .readdir(folderPath, { withFileTypes: true })
+            .catch(() => null),
+    )
+    // The count limit rises once no thumbnail is being looked for.
+    .finally(countReadGate.drain)
 
 // Breadth-first hunt for the first image anywhere under `folderPath`. The result
 // doubles as both the folder's thumbnail and the "is this a gallery?" test:
@@ -529,6 +531,11 @@ const findFirstImage: Window["api"]["findFirstImage"] =
       )
 
       if (!entries) {
+        // The tile is gone: leave the rest of its folders unread.
+        if (isStillNeeded && !isStillNeeded()) {
+          break
+        }
+
         continue
       }
 
@@ -598,6 +605,11 @@ const countFolderImages: Window["api"]["countFolderImages"] =
       )
 
       if (!entries) {
+        // The tile is gone: leave the rest of its folders unread.
+        if (isStillNeeded && !isStillNeeded()) {
+          break
+        }
+
         continue
       }
 

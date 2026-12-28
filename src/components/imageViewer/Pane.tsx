@@ -87,7 +87,7 @@ const Pane = ({
     isWatchingForChanges: true,
   })
 
-  const { imageFiles } = folderListing
+  const { hasLoaded, imageFiles } = folderListing
 
   const hasImages = imageFiles.length > 0
 
@@ -110,12 +110,23 @@ const Pane = ({
       )
     : -1
 
-  // Once the folder is listed, the pane keeps its place by index like any other.
+  // Once the folder is listed, the pane keeps its place by index like any other,
+  // even when the image is no longer in it.
   useEffect(() => {
-    if (startIndex >= 0) {
-      setPaneIndex(pane.id, startIndex)
+    if (startImagePath && hasLoaded) {
+      setPaneIndex(
+        pane.id,
+        startIndex >= 0 ? startIndex : pane.currentIndex,
+      )
     }
-  }, [pane.id, setPaneIndex, startIndex])
+  }, [
+    hasLoaded,
+    pane.currentIndex,
+    pane.id,
+    setPaneIndex,
+    startImagePath,
+    startIndex,
+  ])
 
   const currentIndex = useLiveImageIndex(
     folder?.path,
@@ -236,7 +247,7 @@ const Pane = ({
 
   // The tapped image shows at once; its folder's listing can follow.
   const startImage =
-    startImagePath && !hasImages
+    startImagePath && !hasLoaded
       ? {
           name: window.api.path.basename(startImagePath),
           path: startImagePath,
@@ -277,8 +288,8 @@ const Pane = ({
             goToPreviousImage={goToPreviousImage}
             imageFileName={currentImage.name}
             imageFilePath={currentImage.path}
-            isAtBeginning={isAtBeginning}
-            isAtEnd={isAtEnd}
+            isAtBeginning={hasImages && isAtBeginning}
+            isAtEnd={hasImages && isAtEnd}
             onCenterHold={openGallery}
             onCenterTap={openMenu}
           />

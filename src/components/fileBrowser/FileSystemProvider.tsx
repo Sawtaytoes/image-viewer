@@ -95,7 +95,8 @@ const FileSystemProvider = ({
     isLoading,
   } = useFolderListing(filePath, {
     isShowingNamesFirst: true,
-    isWatchingForChanges: panes.length === 0,
+    isPaused: panes.length > 0,
+    isWatchingForChanges: true,
   })
 
   // At the root there is no folder to list, so surface the drives instead.

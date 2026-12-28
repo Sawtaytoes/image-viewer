@@ -301,6 +301,7 @@ test("newest-sort reconciliations opt into cached modified times while initial l
     2,
     "/pics",
     {
+      isStillNeeded: expect.any(Function),
       isUsingModifiedTimeCache: true,
       withModifiedTime: true,
     },
@@ -454,6 +455,8 @@ test("polling skips ticks while the document is hidden and reconciles when visib
 })
 
 describe("a folder sorted by date that is slow to date", () => {
+  let sortOrder: "modifiedDesc" | "name" = sortOrders.name
+
   const newestWrapper = ({
     children,
   }: {
@@ -559,6 +562,80 @@ describe("a folder sorted by date that is slow to date", () => {
 
     expect(result.current.isLoading).toBe(true)
     expect(result.current.directories).toEqual([])
+  })
+
+  test("goes back to the name order while the dates are still coming", async () => {
+    vi.useFakeTimers()
+
+    mockSlowDates()
+    const readSlowDates = window.api.readDirectory
+    window.api.readDirectory = (path, options) =>
+      options?.withModifiedTime
+        ? readSlowDates(path, options)
+        : Promise.resolve([galleryEntry("alpha")])
+
+    const { result, rerender } = renderHook(
+      () =>
+        useFolderListing("/pics", {
+          isShowingNamesFirst: true,
+        }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) =>
+          createElement(
+            SettingsContext.Provider,
+            {
+              value: {
+                setSortOrder: () => {},
+                sortOrdersByFolder: { "/pics": sortOrder },
+                toggleSortOrder: () => {},
+              },
+            },
+            children,
+          ),
+      },
+    )
+
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    sortOrder = sortOrders.modifiedDesc
+    rerender()
+    await act(() => vi.advanceTimersByTimeAsync(300))
+    expect(result.current.isAwaitingDates).toBe(true)
+
+    sortOrder = sortOrders.name
+    rerender()
+    expect(result.current.isAwaitingDates).toBe(false)
+    sortOrder = sortOrders.modifiedDesc
+    rerender()
+    expect(result.current.isAwaitingDates).toBe(false)
+  })
+
+  test("reads nothing while paused, and finishes opening once it shows again", async () => {
+    const held = mockSlowDates()
+    const readDirectory = vi.fn(window.api.readDirectory)
+    window.api.readDirectory = readDirectory
+
+    const { rerender } = renderHook(
+      ({ isPaused }) =>
+        useFolderListing("/pics", {
+          isPaused,
+          isShowingNamesFirst: true,
+          isWatchingForChanges: true,
+        }),
+      {
+        initialProps: { isPaused: false },
+        wrapper: newestWrapper,
+      },
+    )
+
+    rerender({ isPaused: true })
+    expect(held.getIsStillNeeded?.()).toBe(false)
+    expect(readDirectory).toHaveBeenCalledTimes(1)
+
+    rerender({ isPaused: false })
+    expect(readDirectory).toHaveBeenCalledTimes(2)
+    expect(
+      readDirectory.mock.lastCall?.[1]?.isInitialRead,
+    ).toBe(true)
   })
 
   test("stops reading dates when the folder is closed", async () => {
