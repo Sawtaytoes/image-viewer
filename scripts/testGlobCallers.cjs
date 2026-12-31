@@ -25,8 +25,8 @@ const isPatchedGlob = (packageRequire) => {
     .version.split(".")
     .map(Number)
   return (
-    major > 14 ||
-    (major === 14 && (minor > 0 || patch >= 6))
+    major > 15 ||
+    (major === 15 && (minor > 0 || patch >= 14))
   )
 }
 

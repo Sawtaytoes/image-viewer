@@ -30,13 +30,13 @@ reinstallation and supported installer builds remain integration gates.
 Remove the scoped overrides and patches when these parents support tar 8 directly.
 Keep the existing npm unbundle deletions until npm stops bundling vulnerable copies.
 
-## glob 14 for the installer makers
+## glob 15 for the installer makers
 
-glob 7 has no release that fixes GHSA-c6wh-w8c3-cv3g. Scoped overrides move
-glob to 14.0.7 for three callers only: electron-installer-common 0.10.4 (the
-deb and rpm makers), @electron/asar 3.4.1 (through electron-installer-common and
-electron-winstaller), and rimraf 2.6.3 (through temp). glob 14 has no callback
-API, so each caller has a patch.
+glob 7 has no release that fixes GHSA-c6wh-w8c3-cv3g and later glob advisories up to
+15.0.13. Scoped overrides move glob to 15.0.20 for three callers only:
+electron-installer-common 0.10.4 (the deb and rpm makers), @electron/asar 3.4.1
+(through electron-installer-common and electron-winstaller), and rimraf 2.6.3
+(through temp). glob 15 has no callback API, so each caller has a patch.
 
 - electron-installer-common takes glob 14's promise `glob` instead of
   promisifying the module. The unpatched module throws when it loads.
