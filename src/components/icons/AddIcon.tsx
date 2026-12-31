@@ -1,9 +1,7 @@
-import SvgIcon from "./SvgIcon"
+import { Plus } from "lucide-react"
 
 const AddIcon = () => (
-  <SvgIcon>
-    <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
-  </SvgIcon>
+  <Plus aria-hidden="true" focusable="false" size={24} />
 )
 
 export default AddIcon

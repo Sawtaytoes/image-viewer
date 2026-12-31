@@ -1,3 +1,4 @@
+import { Folder } from "lucide-react"
 import type { MouseEvent } from "react"
 import { memo, useCallback, useRef } from "react"
 
@@ -46,7 +47,7 @@ const tabNameClassName =
 // folder. A select button that pointers could hit would compete with the close
 // button for that touch.
 const selectButtonClassName =
-  "pointer-events-none text-left"
+  "pointer-events-none inline-flex items-center gap-1.5 text-left"
 
 const closeButtonClassName =
   "inline-flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-inherit hover:bg-intent-neutral-surface-hover"
@@ -100,6 +101,10 @@ const FolderTab = ({
         onClick={handleSelect}
         type="button"
       >
+        <Folder
+          aria-hidden="true"
+          className="size-4 shrink-0"
+        />
         <span className={tabNameClassName}>{name}</span>
       </button>
 

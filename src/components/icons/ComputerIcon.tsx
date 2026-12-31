@@ -1,10 +1,7 @@
-import SvgIcon from "./SvgIcon"
+import { Monitor } from "lucide-react"
 
-// The "system / follow the OS" glyph — a monitor. Material's `computer`.
 const ComputerIcon = () => (
-  <SvgIcon>
-    <path d="M20 18c1.1 0 1.99-.9 1.99-2L22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z" />
-  </SvgIcon>
+  <Monitor aria-hidden="true" focusable="false" size={24} />
 )
 
 export default ComputerIcon
