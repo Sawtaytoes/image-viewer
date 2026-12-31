@@ -1,3 +1,10 @@
+## [2.19.1](https://github.com/Sawtaytoes/image-viewer/compare/v2.19.0...v2.19.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** update tar, glob, minimatch, js-yaml, postcss-selector-parser, parse5, and semver ([#77](https://github.com/Sawtaytoes/image-viewer/issues/77)) ([1401268](https://github.com/Sawtaytoes/image-viewer/commit/1401268bb8415cd6e82b908eb04c97ac51c5738b))
+
 # [2.19.0](https://github.com/Sawtaytoes/image-viewer/compare/v2.18.4...v2.19.0) (2026-12-31)
 
 
