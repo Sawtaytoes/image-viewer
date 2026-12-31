@@ -1,4 +1,11 @@
 import { Tooltip } from "@charcuterie/ui"
+import {
+  Bookmark,
+  FolderOpen,
+  RefreshCw,
+  Trash2,
+  X,
+} from "lucide-react"
 import type { CSSProperties } from "react"
 import { useCallback, useContext, useEffect } from "react"
 
@@ -67,7 +74,7 @@ const appNameClassName =
 const buttonBaseClassName =
   "[-webkit-app-region:no-drag] flex-none cursor-pointer rounded-[5px] border-0 bg-transparent py-[5px] text-sm font-normal whitespace-nowrap text-content-primary enabled:hover:bg-intent-neutral-surface-hover enabled:active:bg-intent-neutral-solid-hover disabled:cursor-default disabled:text-content-disabled"
 
-const buttonClassName = `${buttonBaseClassName} px-[10px]`
+const buttonClassName = `${buttonBaseClassName} inline-flex items-center gap-1.5 px-[10px]`
 
 // Sits at the right end of the cluster, beside the native window controls,
 // matching where a maximize/restore button would be. The `ml-auto` that starts
@@ -238,6 +245,10 @@ const TitleBar = () => {
             onClick={loadQueue}
             type="button"
           >
+            <FolderOpen
+              aria-hidden="true"
+              className="size-4 shrink-0"
+            />
             Load queue
           </button>
         </Tooltip>
@@ -250,6 +261,10 @@ const TitleBar = () => {
             onClick={saveAndCloseQueue}
             type="button"
           >
+            <Bookmark
+              aria-hidden="true"
+              className="size-4 shrink-0"
+            />
             Save for later
           </button>
         </Tooltip>
@@ -262,6 +277,10 @@ const TitleBar = () => {
             onClick={clearQueue}
             type="button"
           >
+            <X
+              aria-hidden="true"
+              className="size-4 shrink-0"
+            />
             Close queue
           </button>
         </Tooltip>
@@ -274,6 +293,10 @@ const TitleBar = () => {
             onClick={clearSavedQueue}
             type="button"
           >
+            <Trash2
+              aria-hidden="true"
+              className="size-4 shrink-0"
+            />
             Delete saved
           </button>
         </Tooltip>
@@ -288,6 +311,10 @@ const TitleBar = () => {
             onClick={restartToUpdate}
             type="button"
           >
+            <RefreshCw
+              aria-hidden="true"
+              className="size-4 shrink-0"
+            />
             Restart to update
           </button>
         </Tooltip>
