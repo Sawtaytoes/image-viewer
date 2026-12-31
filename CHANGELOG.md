@@ -1,3 +1,10 @@
+# [2.19.0](https://github.com/Sawtaytoes/image-viewer/compare/v2.18.4...v2.19.0) (2026-12-31)
+
+
+### Features
+
+* **icons:** adopt lucide-react iconography across Image Viewer ([#76](https://github.com/Sawtaytoes/image-viewer/issues/76)) ([56e9bb9](https://github.com/Sawtaytoes/image-viewer/commit/56e9bb9b4c951883eac6f5bfaa5470430555181f))
+
 ## [2.18.4](https://github.com/Sawtaytoes/image-viewer/compare/v2.18.3...v2.18.4) (2026-12-28)
 
 
