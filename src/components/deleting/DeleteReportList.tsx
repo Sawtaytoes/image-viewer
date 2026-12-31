@@ -1,5 +1,62 @@
-import type { DeleteJobResult } from "../../deleting/deleteItems"
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Circle,
+  Trash2,
+  XCircle,
+} from "lucide-react"
+
+import type {
+  DeleteItemResult,
+  DeleteJobResult,
+} from "../../deleting/deleteItems"
 import { describeOutcome } from "./deleteItemsText"
+
+const getOutcomeIcon = (
+  outcome: DeleteItemResult["outcome"],
+) => {
+  switch (outcome) {
+    case "movedToTrash":
+      return (
+        <Trash2
+          aria-hidden="true"
+          className="mt-0.5 size-4 shrink-0"
+        />
+      )
+
+    case "deletedPermanently":
+      return (
+        <CheckCircle2
+          aria-hidden="true"
+          className="mt-0.5 size-4 shrink-0"
+        />
+      )
+
+    case "partlyDeleted":
+      return (
+        <AlertTriangle
+          aria-hidden="true"
+          className="mt-0.5 size-4 shrink-0"
+        />
+      )
+
+    case "failed":
+      return (
+        <XCircle
+          aria-hidden="true"
+          className="mt-0.5 size-4 shrink-0"
+        />
+      )
+
+    case "notDeleted":
+      return (
+        <Circle
+          aria-hidden="true"
+          className="mt-0.5 size-4 shrink-0"
+        />
+      )
+  }
+}
 
 // The report: each item, and what happened to it — moved to the trash,
 // deleted permanently, stopped partway, untouched, or failed.
@@ -21,11 +78,12 @@ const DeleteReportList = ({
           className={
             item.outcome === "failed" ||
             item.outcome === "partlyDeleted"
-              ? "text-intent-danger-content text-sm"
-              : "text-content-secondary text-sm"
+              ? "inline-flex items-start gap-1.5 text-intent-danger-content text-sm"
+              : "inline-flex items-start gap-1.5 text-content-secondary text-sm"
           }
         >
-          {describeOutcome(item, trashName)}
+          {getOutcomeIcon(item.outcome)}
+          <span>{describeOutcome(item, trashName)}</span>
         </span>
       </li>
     ))}

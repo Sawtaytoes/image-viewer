@@ -1,4 +1,5 @@
 import { Tooltip } from "@charcuterie/ui"
+import { Trash2 } from "lucide-react"
 import {
   memo,
   useCallback,
@@ -21,7 +22,7 @@ const tabListClassName =
   "flex min-w-0 flex-1 gap-1 touch-pan-x overflow-x-auto whitespace-nowrap"
 
 const clearQueueButtonClassName =
-  "flex-none cursor-pointer rounded-[5px] border-0 bg-transparent px-[10px] py-1.5 font-normal whitespace-nowrap text-content-secondary hover:bg-intent-neutral-surface-hover hover:text-content-primary"
+  "inline-flex flex-none cursor-pointer items-center gap-1.5 rounded-[5px] border-0 bg-transparent px-[10px] py-1.5 font-normal whitespace-nowrap text-content-secondary hover:bg-intent-neutral-surface-hover hover:text-content-primary"
 
 const FolderTabStrip = () => {
   const {
@@ -95,6 +96,10 @@ const FolderTabStrip = () => {
           onClick={clearQueue}
           type="button"
         >
+          <Trash2
+            aria-hidden="true"
+            className="size-4 shrink-0"
+          />
           Clear queue
         </button>
       </Tooltip>

@@ -1,4 +1,5 @@
 import { IconButton, Tooltip } from "@charcuterie/ui"
+import { ChevronRight, Folder } from "lucide-react"
 import {
   Fragment,
   memo,
@@ -34,7 +35,7 @@ const sortPickerClassName =
 // which was ~1ch and near-impossible to hit); the padding lifts the rest toward
 // this touch-first app's target size.
 const breadcrumbSegmentClassName =
-  "inline-flex min-w-[2rem] items-center justify-center rounded-[5px] px-2 py-1 text-center"
+  "inline-flex min-w-[2rem] items-center justify-center gap-1 rounded-[5px] px-2 py-1 text-center"
 
 // One rung of the ancestor trail: what to show, and where clicking it goes.
 interface BreadcrumbSegment {
@@ -157,9 +158,10 @@ const DirectoryControls = () => {
             return (
               <Fragment key={path}>
                 {index > 0 && (
-                  <span className="px-0.5 text-content-muted">
-                    ›
-                  </span>
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-content-muted"
+                  />
                 )}
 
                 {isCurrent ? (
@@ -169,6 +171,10 @@ const DirectoryControls = () => {
                   <span
                     className={`${breadcrumbSegmentClassName} cursor-default font-semibold`}
                   >
+                    <Folder
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0"
+                    />
                     {label}
                   </span>
                 ) : (
@@ -185,6 +191,10 @@ const DirectoryControls = () => {
                     }}
                     type="button"
                   >
+                    <Folder
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0"
+                    />
                     {label}
                   </button>
                 )}
