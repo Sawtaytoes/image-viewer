@@ -1,4 +1,5 @@
 import { Button, Dialog } from "@charcuterie/ui"
+import { Check, Square, Trash2, X } from "lucide-react"
 import { useEffect, useRef } from "react"
 
 import useKeyboardControls from "../convenience/useKeyboardControls"
@@ -103,6 +104,9 @@ const DeleteItemsDialog = ({
         footer={
           <div className={confirmFooterClassName}>
             <Button
+              iconStart={
+                <X aria-hidden="true" className="size-5" />
+              }
               intent="danger"
               onClick={onDecline}
               size="lg"
@@ -111,6 +115,12 @@ const DeleteItemsDialog = ({
             </Button>
 
             <Button
+              iconStart={
+                <Trash2
+                  aria-hidden="true"
+                  className="size-5"
+                />
+              }
               intent="success"
               onClick={onConfirm}
               ref={confirmButtonRef}
@@ -142,6 +152,12 @@ const DeleteItemsDialog = ({
         footer={
           <div className={stopFooterClassName}>
             <Button
+              iconStart={
+                <Square
+                  aria-hidden="true"
+                  className="size-5"
+                />
+              }
               intent="danger"
               isDisabled={state.isStopRequested}
               onClick={onStop}
@@ -175,6 +191,12 @@ const DeleteItemsDialog = ({
       footer={
         <div className={reportFooterClassName}>
           <Button
+            iconStart={
+              <Check
+                aria-hidden="true"
+                className="size-5"
+              />
+            }
             intent="accent"
             onClick={onCloseReport}
             ref={doneButtonRef}

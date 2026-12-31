@@ -1,9 +1,7 @@
-import SvgIcon from "./SvgIcon"
+import { Play } from "lucide-react"
 
 const PlayArrowIcon = () => (
-  <SvgIcon>
-    <path d="M8 5v14l11-7z" />
-  </SvgIcon>
+  <Play aria-hidden="true" focusable="false" size={24} />
 )
 
 export default PlayArrowIcon
