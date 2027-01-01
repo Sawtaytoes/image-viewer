@@ -1,3 +1,10 @@
+# [2.20.0](https://github.com/Sawtaytoes/image-viewer/compare/v2.19.1...v2.20.0) (2027-01-01)
+
+
+### Features
+
+* sort by most files, delete in the background, and offer updates in every open copy ([#78](https://github.com/Sawtaytoes/image-viewer/issues/78)) ([d3179fb](https://github.com/Sawtaytoes/image-viewer/commit/d3179fb1343cffc5c28d2e2302bd8c0cd21aa370))
+
 ## [2.19.1](https://github.com/Sawtaytoes/image-viewer/compare/v2.19.0...v2.19.1) (2026-12-31)
 
 
