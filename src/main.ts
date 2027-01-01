@@ -607,6 +607,10 @@ function readUpdateRestoreFolderPath(): string {
 // `quitAndInstall` would refuse it.
 let isUpdateInstalledByAnotherCopy = false
 
+// `Update.exe` has started and the app is about to quit for it. A delete must
+// not begin now, and a second click must not start a second `Update.exe`.
+let isHandingOverToUpdate = false
+
 let readyUpdateVersion: string | null =
   isFakeFileSystem &&
   process.env.IMAGE_VIEWER_FAKE_UPDATE_VERSION
@@ -638,6 +642,7 @@ ipcMain.handle(
     // runs. Their buttons are off already; this covers a late click.
     if (
       !readyUpdateVersion ||
+      isHandingOverToUpdate ||
       deleteJobAbortControllersById.size > 0
     ) {
       return false
@@ -675,14 +680,20 @@ ipcMain.handle(
     try {
       if (!isUpdateInstalledByAnotherCopy) {
         autoUpdater.quitAndInstall()
-      } else if (await restartIntoInstalledUpdate()) {
-        app.quit()
       } else {
-        throw new Error("Squirrel did not start.")
+        isHandingOverToUpdate = true
+
+        if (!(await restartIntoInstalledUpdate())) {
+          throw new Error("Squirrel did not start.")
+        }
+
+        app.quit()
       }
 
       return true
     } catch {
+      isHandingOverToUpdate = false
+
       try {
         fs.rmSync(updateRestoreFilePath(), { force: true })
       } catch {
@@ -1062,6 +1073,12 @@ ipcMain.handle(
     event,
     { jobId, targets }: { jobId: string; targets: unknown },
   ) => {
+    if (isHandingOverToUpdate) {
+      throw new Error(
+        "Image Viewer is restarting to update. Nothing was deleted",
+      )
+    }
+
     const safeTargets = toSafeDeleteTargets(targets)
     const abortController = new AbortController()
     const sender = event.sender
