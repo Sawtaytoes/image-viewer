@@ -124,10 +124,11 @@ declare global {
         onReady: (
           callback: (version: string) => void,
         ) => () => void
-        // Save a one-shot restore snapshot of the current queue and layout,
-        // then quit and install the staged update.
+        // Save a one-shot restore snapshot of the current queue, layout, and
+        // browsed folder, then quit and start the staged update.
         restartToUpdate: (
           layout: SavedQueueLayout,
+          browsedFolderPath: string,
         ) => Promise<boolean>
       }
       // Trash a file or folder, or delete it permanently when the trash

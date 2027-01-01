@@ -192,3 +192,7 @@ to apply here); everything else is sourced from Image Viewer's own chats, commit
 ### 2027-01-01 — Sort order
 
 - [Folders sort by most files, after they show](2027-01-01-folders-sort-by-most-files-after-they-show.md) ← **"Most files" orders folders by the count on each tile; they show by name until every folder is counted, then sort once**
+
+### 2027-01-01 — Updates
+
+- [Every copy offers the update, and returns to its folder](2027-01-01-every-copy-offers-the-update-and-returns-to-its-folder.md) ← **a copy that did not download the update gets no Electron event, so `watchSelfUpdate` reads the state; its restart goes through `Update.exe`**

@@ -1148,10 +1148,11 @@ const api: Window["api"] = {
         )
       }
     },
-    restartToUpdate: (layout) =>
+    restartToUpdate: (layout, browsedFolderPath) =>
       ipcRenderer.invoke(
         "selfUpdate:restartToUpdate",
         layout,
+        browsedFolderPath,
       ),
   },
   // In fake mode the delete is virtual (mutates the in-memory tree, never the

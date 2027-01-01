@@ -35,6 +35,7 @@ const electron = vi.hoisted(() => ({
   handlers: new Map<string, IpcHandler>(),
   listeners: new Map<string, IpcHandler>(),
   paths: new Map<string, string>(),
+  quit: vi.fn(),
   quitAndInstall: vi.fn(),
   trashItem: vi.fn<(filePath: string) => Promise<void>>(),
   windows: [] as {
@@ -52,7 +53,7 @@ vi.mock("electron", () => ({
       electron.paths.get(name) ?? "",
     isPackaged: true,
     on: () => {},
-    quit: () => {},
+    quit: electron.quit,
     setPath: (name: string, value: string) => {
       electron.paths.set(name, value)
     },
@@ -181,6 +182,7 @@ beforeEach(async () => {
   electron.paths.clear()
   electron.paths.set("appData", workPath)
   electron.paths.set("home", workPath)
+  electron.quit.mockReset()
   electron.quitAndInstall.mockReset()
   electron.trashItem.mockReset()
   electron.fork.mockReset()
@@ -618,6 +620,34 @@ describe("selfUpdate one-shot restore", () => {
     expect(fs.readdirSync(userDataPath)).toEqual([
       "update-restore.json",
     ])
+  })
+
+  test("keeps the browsed folder for the restart, even with no queue", async () => {
+    vi.stubEnv("IMAGE_VIEWER_FAKE_FS", "1")
+    vi.stubEnv("IMAGE_VIEWER_FAKE_UPDATE_VERSION", "9.9.9")
+
+    electron.handlers.clear()
+    vi.resetModules()
+    await import("./main")
+
+    await expect(
+      invoke(
+        "selfUpdate:restartToUpdate",
+        {
+          activePaneIndex: null,
+          lastIndexByPath: {},
+          panes: [],
+        },
+        "G:\\Pictures\\Trips",
+      ),
+    ).resolves.toBe(true)
+
+    expect(
+      JSON.parse(fs.readFileSync(restorePath(), "utf8")),
+    ).toMatchObject({
+      browsedFolderPath: "G:\\Pictures\\Trips",
+      folders: [],
+    })
   })
 })
 

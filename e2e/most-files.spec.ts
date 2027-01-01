@@ -21,23 +21,28 @@ const holdCounts = (page: Page) =>
 test("folders sort by most files once they are counted, and show before that", async ({
   page,
 }, testInfo) => {
-  await page.goto("/?filePath=%2F")
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      "imageViewer.sortOrdersByFolder",
+      JSON.stringify({ "/": "fileCountDesc" }),
+    )
+  })
+  // Start inside a folder, so the tiles one level up are not counted yet.
+  await page.goto("/?filePath=%2FCats")
 
   const tiles = page.locator("button[data-tap-surface]")
 
-  await expect(tiles.first()).toContainText("Abstract")
+  await expect(tiles.first()).toBeVisible()
   await holdCounts(page)
   await page
-    .getByRole("button", { name: "Sort order" })
-    .click()
-  await page
-    .getByRole("option", { name: "Most files" })
+    .getByRole("button", { name: "Go up a directory" })
     .click()
 
   await expect(
     page.getByText("Counting files…"),
   ).toBeVisible()
-  await expect(tiles.first()).toContainText("Abstract")
+  // By name: Abstract, Cats, Dogs, Landscapes.
+  await expect(tiles.nth(2)).toContainText("Dogs")
   await testInfo.attach("Counting files", {
     body: await page.screenshot({
       path: `__screenshots__/counting-files-${testInfo.project.name}.png`,
@@ -52,7 +57,8 @@ test("folders sort by most files once they are counted, and show before that", a
   await expect(
     page.getByText("Counting files…"),
   ).toBeHidden()
-  await expect(tiles.first()).not.toContainText("Abstract")
+  // Landscapes holds 12 images with its subfolder, and Dogs holds 9.
+  await expect(tiles.nth(2)).toContainText("Landscapes")
   await testInfo.attach("Most files first", {
     body: await page.screenshot({
       path: `__screenshots__/most-files-${testInfo.project.name}.png`,

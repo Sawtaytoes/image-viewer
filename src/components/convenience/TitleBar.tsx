@@ -304,11 +304,13 @@ const TitleBar = () => {
 
       {isUpdateReadyShown && (
         <Tooltip
-          label={`Restart to update to ${readyUpdateVersion} and restore your current queue`}
+          label={`Restart to update to ${readyUpdateVersion} and come back to this folder and queue`}
         >
           <button
             className={buttonClassName}
-            onClick={restartToUpdate}
+            onClick={() => {
+              restartToUpdate(filePath)
+            }}
             type="button"
           >
             <RefreshCw

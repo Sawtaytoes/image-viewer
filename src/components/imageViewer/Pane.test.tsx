@@ -298,7 +298,7 @@ describe("Pane saved before its folder is listed", () => {
     }
 
     const folders = await saveTappedImage((workspace) =>
-      workspace.restartToUpdate(),
+      workspace.restartToUpdate("/"),
     )
 
     window.api.selfUpdate = {

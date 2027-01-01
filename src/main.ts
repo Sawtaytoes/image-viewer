@@ -36,11 +36,13 @@ import {
   heicCanceledErrorName,
   isHeicDecodeReply,
 } from "./heicDecoding/heicDecodeQueue"
+import restartIntoInstalledUpdate from "./restartIntoInstalledUpdate"
 import normalizeSavedQueue from "./savedQueue"
 import type {
   QueuedFolder,
   SavedQueueLayout,
 } from "./types"
+import watchSelfUpdate from "./watchSelfUpdate"
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
@@ -163,7 +165,8 @@ const readDriveRoots = () =>
 
 // The file/folder path the app was launched with (e.g. "Open with" from
 // Explorer). When there's no real launch path — nothing passed, a CLI flag, or
-// the dev "." placeholder — fall back to the configured default directory.
+// the dev "." placeholder — open the folder that was open before an update
+// restart, or else the configured default directory.
 const getLaunchFilePath = () => {
   const launchArg = process.argv[1]
 
@@ -172,7 +175,9 @@ const getLaunchFilePath = () => {
     launchArg === "." ||
     launchArg.startsWith("--")
   ) {
-    return getDefaultDirectory()
+    return (
+      readUpdateRestoreFolderPath() || getDefaultDirectory()
+    )
   }
 
   return launchArg
@@ -578,6 +583,27 @@ ipcMain.handle("queue:clearSaved", () => {
 const updateRestoreFilePath = () =>
   path.join(app.getPath("userData"), "update-restore.json")
 
+// The folder the file browser showed when the update restart was asked for, or
+// an empty string. Only read here: `selfUpdate:consumeRestore` removes the file.
+function readUpdateRestoreFolderPath(): string {
+  try {
+    const { browsedFolderPath } = JSON.parse(
+      fs.readFileSync(updateRestoreFilePath(), "utf8"),
+    )
+
+    return typeof browsedFolderPath === "string"
+      ? browsedFolderPath
+      : ""
+  } catch {
+    // No restart is pending, or its file is unreadable.
+    return ""
+  }
+}
+
+// Another copy of the app installed the ready update, so Electron's own
+// `quitAndInstall` would refuse it.
+let isUpdateInstalledByAnotherCopy = false
+
 let readyUpdateVersion: string | null =
   isFakeFileSystem &&
   process.env.IMAGE_VIEWER_FAKE_UPDATE_VERSION
@@ -600,7 +626,11 @@ ipcMain.handle(
 
 ipcMain.handle(
   "selfUpdate:restartToUpdate",
-  (_event, layout: Partial<SavedQueueLayout> = {}) => {
+  async (
+    _event,
+    layout: Partial<SavedQueueLayout> = {},
+    browsedFolderPath = "",
+  ) => {
     if (!readyUpdateVersion) {
       return false
     }
@@ -613,12 +643,15 @@ ipcMain.handle(
     if (
       snapshot &&
       (snapshot.folders.length > 0 ||
-        snapshot.panes.length > 0)
+        snapshot.panes.length > 0 ||
+        browsedFolderPath)
     ) {
       try {
         writeJsonFileAtomically(
           updateRestoreFilePath(),
-          snapshot,
+          browsedFolderPath
+            ? { ...snapshot, browsedFolderPath }
+            : snapshot,
         )
       } catch {
         // Proceed with the update even if the restore snapshot could not be written.
@@ -632,7 +665,13 @@ ipcMain.handle(
     }
 
     try {
-      autoUpdater.quitAndInstall()
+      if (!isUpdateInstalledByAnotherCopy) {
+        autoUpdater.quitAndInstall()
+      } else if (await restartIntoInstalledUpdate()) {
+        app.quit()
+      } else {
+        throw new Error("Squirrel did not start.")
+      }
 
       return true
     } catch {
@@ -1309,14 +1348,15 @@ app.whenReady().then(() => {
     tagPrefix: "v",
   })
 
-  autoUpdater.on("update-downloaded", () => {
-    const state = selfUpdate.getState()
+  watchSelfUpdate({
+    autoUpdater,
+    onReady: ({ isInstalledHere, version }) => {
+      isUpdateInstalledByAnotherCopy = !isInstalledHere
+      readyUpdateVersion = version
 
-    if (state.kind === "ready") {
-      readyUpdateVersion = state.version
-
-      broadcastUpdateReady(state.version)
-    }
+      broadcastUpdateReady(version)
+    },
+    selfUpdate,
   })
 })
 
