@@ -358,6 +358,38 @@ describe("TitleBar 'Restart to update'", () => {
     expect(restartToUpdate).toHaveBeenCalledTimes(1)
   })
 
+  test("turns the button off while another window deletes", () => {
+    const original = window.api.onDeleteRunningChange
+
+    let tellRunning: (isRunning: boolean) => void = () => {}
+
+    window.api.onDeleteRunningChange = (callback) => {
+      tellRunning = callback
+
+      return () => {}
+    }
+
+    renderTitleBarWithWorkspace({
+      readyUpdateVersion: "2.17.4",
+    })
+
+    const restartButton = screen.getByRole("button", {
+      name: "Restart to update",
+    })
+
+    act(() => {
+      tellRunning(true)
+    })
+    expect(restartButton).toBeDisabled()
+
+    act(() => {
+      tellRunning(false)
+    })
+    expect(restartButton).toBeEnabled()
+
+    window.api.onDeleteRunningChange = original
+  })
+
   test("hides the button when no update is ready", () => {
     renderTitleBarWithWorkspace({
       readyUpdateVersion: null,

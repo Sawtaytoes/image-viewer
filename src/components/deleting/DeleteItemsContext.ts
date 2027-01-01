@@ -5,23 +5,34 @@ import type {
   DeleteTarget,
 } from "../../deleting/deleteItems"
 
+export interface RequestDeleteOptions {
+  // Called when the answer is "Yes", before anything is removed. A screen
+  // showing the target leaves it here instead of waiting for the delete.
+  onConfirmed?: () => void
+}
+
 // What `DeleteItemsProvider` supplies. Every delete button in the app asks
-// here, so every delete gets the same question, progress, Stop button, and
-// report, and the dialog survives the button that opened it closing.
+// here, so every delete gets the same question, and then runs in the
+// background with its progress and Stop button in the title bar.
 export interface DeleteItemsContextValue {
-  // True from the question until the report is closed. Keyboard handlers read
-  // it so a key meant for the dialog never also drives the screen behind it.
+  // Paths being deleted, or deleted a moment ago. Lists leave them out.
+  hiddenPaths: ReadonlySet<string>
+  // True while the question or a delete's details are open, and not while a
+  // delete runs in the background. Keyboard handlers read it so a key meant
+  // for the dialog never also drives the screen behind it.
   isDeleteDialogVisible: boolean
   // Resolves to null when the answer is "No", or to the result once the
-  // delete ends, while its report is still on screen. A request made while
-  // another delete is in its dialog resolves to null at once.
+  // delete ends, which can be long after the question. A request made while
+  // another question is open resolves to null at once.
   requestDelete: (
     targets: readonly DeleteTarget[],
+    options?: RequestDeleteOptions,
   ) => Promise<DeleteJobResult | null>
 }
 
 const DeleteItemsContext =
   createContext<DeleteItemsContextValue>({
+    hiddenPaths: new Set(),
     isDeleteDialogVisible: false,
     requestDelete: () => Promise.resolve(null),
   })

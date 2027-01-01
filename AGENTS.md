@@ -123,7 +123,7 @@ read `process`. All of that goes through the preload bridge, exposed as **`windo
 | `readImageData(filePath, onProgress?, requestId?)` | `Promise<{ data: ArrayBuffer, mimeType }>` — image bytes for the renderer Blob |
 | `cancelReadImageData(requestId)` | stops that read because no view holds its image any more (its folder or pane closed; scrolling out of view does not cancel, per the 2026-06-04 decision); it rejects with an `AbortError`, and main drops a HEIC decode nobody else waits for |
 | `deleteFilePath({ filePath, isDirectory })` | `Promise<boolean>` — trash, then permanent-delete fallback |
-| `deleteItems.{summarize,start,stop}` | the app's delete: `summarize(targets)` counts files, folders and bytes for the confirmation (bounded, so a huge folder says "at least"); `start({ jobId, targets }, onProgress)` runs it with progress and resolves to how each item went; `stop(jobId)` halts what remains. Every delete button goes through `DeleteItemsProvider`'s `requestDelete` ([decision](docs/decisions/2026-11-13-delete-shows-what-it-removes-with-progress-and-a-stop-button.md)) |
+| `deleteItems.{summarize,start,stop}` | the app's delete: `summarize(targets)` counts files, folders and bytes for the confirmation (bounded, so a huge folder says "at least"); `start({ jobId, targets }, onProgress)` runs it with progress and resolves to how each item went; `stop(jobId)` halts what remains. Every delete button goes through `DeleteItemsProvider`'s `requestDelete`, which runs it in the background, with its progress in the title bar ([decision](docs/decisions/2027-01-01-a-delete-runs-in-the-background.md)) |
 | `createNewWindow({ filePath })` | open another window |
 | `colorScheme.get()` | `"light" \| "dark"` — the OS scheme from main's `nativeTheme` (sync); the seam Charcuterie's colour-scheme resolver reads instead of `matchMedia` |
 | `colorScheme.onChanged(cb)` | subscribe to OS light/dark flips (main's `nativeTheme` `updated`); returns an unsubscribe |
@@ -149,7 +149,8 @@ everything crossing `contextBridge` **plain/serializable** (map `Dirent`/`Stats`
   report progress and stop (`src/deleting/deleteItems.ts`). The permanent fallback is intentional
   and asks no second question. (`moveItemToTrash` was removed in Electron 13.) Keep delete going to
   the Recycle Bin first. See
-  [`delete-shows-what-it-removes-with-progress-and-a-stop-button`](docs/decisions/2026-11-13-delete-shows-what-it-removes-with-progress-and-a-stop-button.md).
+  [`delete-shows-what-it-removes-with-progress-and-a-stop-button`](docs/decisions/2026-11-13-delete-shows-what-it-removes-with-progress-and-a-stop-button.md)
+  and [`a-delete-runs-in-the-background`](docs/decisions/2027-01-01-a-delete-runs-in-the-background.md).
 - **HEIC/HEIF decode in a utility process, never in main** (`src/heicDecoding/`). `readHeicAsJpeg`
   (invoke) queues one decode at a time in `heicDecodeWorker.ts`, shares duplicate requests, and
   caches by path and modification time; `readHeicAsJpeg:cancel` (send) drops a decode no window

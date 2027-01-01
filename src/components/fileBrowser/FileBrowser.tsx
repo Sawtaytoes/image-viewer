@@ -20,7 +20,10 @@ import {
   useState,
 } from "react"
 
-import type { DeleteTarget } from "../../deleting/deleteItems"
+import {
+  type DeleteTarget,
+  isTargetRemoved,
+} from "../../deleting/deleteItems"
 import type {
   FolderMatch,
   ImageFile as ImageFileEntry,
@@ -29,6 +32,9 @@ import FullScreenContext from "../convenience/FullScreenContext"
 import isTapSurfaceEvent from "../convenience/tapSurfaces"
 import useKeyboardControls from "../convenience/useKeyboardControls"
 import DeleteItemsContext from "../deleting/DeleteItemsContext"
+import withoutHiddenPaths, {
+  createIsPathWithin,
+} from "../deleting/withoutHiddenPaths"
 import CloseIcon from "../icons/CloseIcon"
 import DeleteForeverIcon from "../icons/DeleteForeverIcon"
 import PlayArrowIcon from "../icons/PlayArrowIcon"
@@ -41,6 +47,7 @@ import {
 } from "../settings/sortOrders"
 import FolderTabStrip from "../workspace/FolderTabStrip"
 import WorkspaceContext from "../workspace/WorkspaceContext"
+import CountingFilesHint from "./CountingFilesHint"
 import DateGroupedGrid, {
   type DateGroupedEntry,
 } from "./DateGroupedGrid"
@@ -101,8 +108,11 @@ const FileBrowser = () => {
 
   // The delete dialog lives in `DeleteItemsProvider`. While it is up, its keys
   // belong to it, so this browser's keyboard stands down.
-  const { isDeleteDialogVisible, requestDelete } =
-    useContext(DeleteItemsContext)
+  const {
+    hiddenPaths,
+    isDeleteDialogVisible,
+    requestDelete,
+  } = useContext(DeleteItemsContext)
 
   const [isMultiSelectMode, setIsMultiSelectMode] =
     useState(false)
@@ -140,6 +150,7 @@ const FileBrowser = () => {
     filePath,
     imageFiles,
     isAwaitingDates,
+    isCountingFiles,
     isLoading,
     navigateUpFolderTree,
     setFilePath,
@@ -301,9 +312,10 @@ const FileBrowser = () => {
       merged.push(directory)
     }
 
-    return merged
+    return withoutHiddenPaths(merged, hiddenPaths)
   }, [
     directories,
+    hiddenPaths,
     isSearching,
     localDirectoryMatches,
     subfolderResults,
@@ -453,32 +465,37 @@ const FileBrowser = () => {
     selectedFolderPaths,
   ])
 
-  // Every delete from this browser goes through the shared dialog, which
-  // asks, shows progress, and reports. Once the delete ends, whatever it
-  // removed, the selection is cleared and the listing is read again, while the
-  // report is still up.
+  // Every delete from this browser goes through the shared dialog, which asks,
+  // and then runs in the background. The lists leave the targets out from the
+  // answer on, and this folder's own watch picks up the result, so nothing here
+  // waits for the delete or moves the user when it ends.
   const deleteTargets = useCallback(
     (targets: readonly DeleteTarget[]) => {
-      requestDelete(targets).then((result) => {
+      requestDelete(targets, {
+        onConfirmed: clearMultiSelect,
+      }).then((result) => {
         if (!result) {
           return
         }
 
-        clearMultiSelect()
+        // Search results are not watched, so drop what was removed for good.
+        // What a Stop or a failure left on disk shows again.
+        const getIsRemoved = createIsPathWithin(
+          targets
+            .map(({ filePath: targetPath }) => targetPath)
+            .filter((targetPath) =>
+              isTargetRemoved(result, targetPath),
+            ),
+        )
 
-        setFilePath("")
-
-        Promise.resolve().then(() => {
-          setFilePath(filePath)
-        })
+        setSubfolderResults((previous) =>
+          previous.filter(
+            ({ path }) => !getIsRemoved(path),
+          ),
+        )
       })
     },
-    [
-      clearMultiSelect,
-      filePath,
-      requestDelete,
-      setFilePath,
-    ],
+    [clearMultiSelect, requestDelete],
   )
 
   const openSelectedItemDeleteModal = useCallback(() => {
@@ -848,6 +865,10 @@ const FileBrowser = () => {
               value={searchQuery}
             />
           </Field>
+
+          {!isSearching && isCountingFiles && (
+            <CountingFilesHint />
+          )}
 
           {isSearching && isSearchPending && (
             // Inline "still walking the tree" hint — the instant current-

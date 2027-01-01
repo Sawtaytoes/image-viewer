@@ -2,7 +2,7 @@ import type { SortOrder } from "../settings/sortOrders"
 import { sortOrderOptions } from "../settings/sortOrders"
 import OptionPicker from "../toolkit/OptionPicker"
 
-// The sort picker's two options ("Name" / "Newest") bound to the app's one
+// The sort picker's options ("Name", "Newest", "Most files") bound to the app's one
 // picker component. Shared by the file browser's `DirectoryControls` and the
 // in-pane `PaneGallery`, whose pickers were byte-for-byte identical, so this is
 // the one place either the label or the option list changes; how a picker

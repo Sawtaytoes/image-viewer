@@ -147,6 +147,18 @@ export const getRunningHeading = (
     : `Deleting ${formatCount(targets.length, "item")}`
 }
 
+// A delete in the list of the ones that wait: "“Cats”" or "3 items".
+export const getWaitingLabel = (
+  targets: readonly DeleteTarget[],
+  getName: (filePath: string) => string,
+) => {
+  const [firstTarget] = targets
+
+  return targets.length === 1 && firstTarget
+    ? quote(getName(firstTarget.filePath))
+    : formatCount(targets.length, "item")
+}
+
 // The sentence under the progress bar: what is happening to the current item.
 export const describeProgress = (
   progress: DeleteProgress | null,
@@ -176,6 +188,13 @@ export const describeItemPosition = (
 
 export const stopNote =
   "Stop halts the items that remain. It cannot bring back anything already deleted."
+
+export const waitingNote =
+  "Waiting for the delete before it to end."
+
+// Main stops a delete whose window is gone, because nothing could show it.
+export const backgroundNote =
+  "You can close this and keep using Image Viewer. Closing the Image Viewer window stops the delete."
 
 export const describeStopping = (
   progress: DeleteProgress | null,

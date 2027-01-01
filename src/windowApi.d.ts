@@ -124,10 +124,11 @@ declare global {
         onReady: (
           callback: (version: string) => void,
         ) => () => void
-        // Save a one-shot restore snapshot of the current queue and layout,
-        // then quit and install the staged update.
+        // Save a one-shot restore snapshot of the current queue, layout, and
+        // browsed folder, then quit and start the staged update.
         restartToUpdate: (
           layout: SavedQueueLayout,
+          browsedFolderPath: string,
         ) => Promise<boolean>
       }
       // Trash a file or folder, or delete it permanently when the trash
@@ -140,6 +141,11 @@ declare global {
       // Count what a delete would remove, run it with progress, and stop it.
       // See `src/deleting/deleteItems.ts`.
       deleteItems: DeleteItemsApi
+      // Tells whether any window of this app is deleting something: once at
+      // the start, and then on every change. Returns the unsubscribe.
+      onDeleteRunningChange: (
+        callback: (isRunning: boolean) => void,
+      ) => () => void
       // The first image anywhere under `folderPath` (breadth-first), or null
       // when the folder holds no images at any depth — i.e. isn't a gallery.
       // Doubles as a folder's thumbnail source. `isStillNeeded` is asked before

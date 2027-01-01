@@ -13,6 +13,9 @@ export interface FileSystemContextValue {
   imageFiles: ImageFile[]
   // The folder sorts by date but is shown by name while its dates are read.
   isAwaitingDates?: boolean
+  // The folder sorts by file count but is shown by name while the files in its
+  // folders are counted.
+  isCountingFiles?: boolean
   isLoading: boolean
   isRootFilePath: boolean
   navigateUpFolderTree: () => void

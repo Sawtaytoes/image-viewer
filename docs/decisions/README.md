@@ -188,3 +188,15 @@ to apply here); everything else is sourced from Image Viewer's own chats, commit
 
 - [A folder shows before its dates are read](2026-12-28-a-folder-shows-before-its-dates-are-read.md) ← **names show first, dates, thumbnails, and counts follow, and a closed folder's reads stop**
 - [A queue saved while a folder sorts keeps the image](2026-12-28-a-queue-saved-while-a-folder-sorts-keeps-the-image.md) ← **a column waiting for its folder's list is saved with its image path, and its unsorted index never becomes the folder's resume point**
+
+### 2027-01-01 — Sort order
+
+- [Folders sort by most files, after they show](2027-01-01-folders-sort-by-most-files-after-they-show.md) ← **"Most files" orders folders by the count on each tile; they show by name until every folder is counted, then sort once**
+
+### 2027-01-01 — Updates
+
+- [Every copy offers the update, and returns to its folder](2027-01-01-every-copy-offers-the-update-and-returns-to-its-folder.md) ← **a copy that did not download the update gets no Electron event, so `watchSelfUpdate` reads the state; its restart goes through `Update.exe`**
+
+### 2027-01-01 — Delete in the background
+
+- [A delete runs in the background](2027-01-01-a-delete-runs-in-the-background.md) ← **only the question holds the app; the title bar shows progress and Stop, and `requestDelete`'s promise must never move the user**

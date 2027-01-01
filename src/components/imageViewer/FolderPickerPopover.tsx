@@ -78,6 +78,7 @@ const FolderPickerPopover = ({
   paneId,
 }: FolderPickerPopoverProps) => {
   const {
+    addFoldersToQueue,
     assignFolderToPane,
     panes,
     queuedFolders,
@@ -239,10 +240,10 @@ const FolderPickerPopover = ({
   )
 
   // Deliberate folder delete: it only opens the shared delete dialog, which
-  // asks first, shows progress, and reports. A folder that is fully gone also
-  // leaves the queue, which severs its panes and auto-loads the next ready
-  // folder into the emptied column. After a Stop or a failure the folder is
-  // still on disk, so it stays queued.
+  // asks first. On "Yes" the folder leaves the queue, which severs its panes and
+  // auto-loads the next ready folder into the emptied column, and the delete
+  // runs in the background. After a Stop or a failure the folder is still on
+  // disk, so it goes back in the queue.
   const openDeleteFolderConfirm = useCallback<
     MouseEventHandler<HTMLButtonElement>
   >(
@@ -253,18 +254,33 @@ const FolderPickerPopover = ({
         return
       }
 
-      requestDelete([
-        { filePath: currentFolder.path, isDirectory: true },
-      ]).then((result) => {
+      requestDelete(
+        [
+          {
+            filePath: currentFolder.path,
+            isDirectory: true,
+          },
+        ],
+        {
+          onConfirmed: () => {
+            removeFolder(currentFolder.id)
+          },
+        },
+      ).then((result) => {
         if (
           result &&
-          isTargetRemoved(result, currentFolder.path)
+          !isTargetRemoved(result, currentFolder.path)
         ) {
-          removeFolder(currentFolder.id)
+          addFoldersToQueue([currentFolder])
         }
       })
     },
-    [currentFolder, removeFolder, requestDelete],
+    [
+      addFoldersToQueue,
+      currentFolder,
+      removeFolder,
+      requestDelete,
+    ],
   )
 
   return (

@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -11,7 +12,9 @@ import type {
   DeleteOutcome,
 } from "../../deleting/deleteItems"
 import type { QueuedFolder } from "../../types"
-import DeleteItemsContext from "../deleting/DeleteItemsContext"
+import DeleteItemsContext, {
+  type RequestDeleteOptions,
+} from "../deleting/DeleteItemsContext"
 import type { Pane } from "../workspace/WorkspaceContext"
 import WorkspaceContext, {
   defaultWorkspaceContextValue,
@@ -55,18 +58,27 @@ const renderPopover = ({
   queuedFolders = [],
 }: RenderPopoverOptions = {}) => {
   const requestDelete = vi.fn(
-    (targets: readonly { filePath: string }[]) =>
-      Promise.resolve(
-        deleteOutcome === null
-          ? null
-          : createDeleteResult(
-              targets[0]?.filePath ?? "",
-              deleteOutcome,
-            ),
-      ),
+    (
+      targets: readonly { filePath: string }[],
+      options?: RequestDeleteOptions,
+    ) => {
+      if (deleteOutcome === null) {
+        return Promise.resolve(null)
+      }
+
+      options?.onConfirmed?.()
+
+      return Promise.resolve(
+        createDeleteResult(
+          targets[0]?.filePath ?? "",
+          deleteOutcome,
+        ),
+      )
+    },
   )
 
   const actions = {
+    addFoldersToQueue: vi.fn(),
     assignFolderToPane: vi.fn(),
     removeFolder: vi.fn(),
     removePane: vi.fn(),
@@ -82,6 +94,7 @@ const renderPopover = ({
     // members this menu doesn't touch have working no-op defaults.
     <DeleteItemsContext.Provider
       value={{
+        hiddenPaths: new Set(),
         isDeleteDialogVisible: false,
         requestDelete,
       }}
@@ -237,7 +250,7 @@ describe("FolderPickerPopover (per-column menu)", () => {
     expect(requestDelete).not.toHaveBeenCalled()
   })
 
-  test("asks the shared delete dialog to delete the current column's folder, then dequeues it", async () => {
+  test("asks the shared delete dialog to delete the current column's folder, and dequeues it on Yes", async () => {
     const { actions, requestDelete } = renderPopover({
       currentFolderId: "folder-1",
       queuedFolders: [
@@ -248,41 +261,60 @@ describe("FolderPickerPopover (per-column menu)", () => {
     // The menu only opens the dialog; the dialog asks before anything goes.
     fireEvent.click(screen.getByText("Delete folder"))
 
-    expect(requestDelete).toHaveBeenCalledWith([
-      { filePath: "/cats", isDirectory: true },
-    ])
+    expect(requestDelete).toHaveBeenCalledWith(
+      [{ filePath: "/cats", isDirectory: true }],
+      { onConfirmed: expect.any(Function) },
+    )
+    expect(actions.removeFolder).toHaveBeenCalledWith(
+      "folder-1",
+    )
 
-    await waitFor(() => {
-      expect(actions.removeFolder).toHaveBeenCalledWith(
-        "folder-1",
-      )
-    })
+    // It is gone, so it stays out of the queue.
+    await act(async () => {})
+    expect(actions.addFoldersToQueue).not.toHaveBeenCalled()
   })
 
-  test.each<DeleteOutcome | null>([
-    null,
-    "notDeleted",
-    "partlyDeleted",
-    "failed",
-  ])("keeps the folder queued when the delete ends as %s", async (deleteOutcome) => {
-    const { actions, requestDelete } = renderPopover({
+  test("keeps the folder queued when the answer is No", async () => {
+    const { actions } = renderPopover({
       currentFolderId: "folder-1",
-      deleteOutcome,
+      deleteOutcome: null,
       queuedFolders: [
         { id: "folder-1", name: "Cats", path: "/cats" },
       ],
     })
 
     fireEvent.click(screen.getByText("Delete folder"))
-
-    await waitFor(() => {
-      expect(requestDelete).toHaveBeenCalled()
-    })
-
-    // The folder is still on disk, so it must stay in the queue.
-    await Promise.resolve()
+    await act(async () => {})
 
     expect(actions.removeFolder).not.toHaveBeenCalled()
+    expect(actions.addFoldersToQueue).not.toHaveBeenCalled()
+  })
+
+  test.each<DeleteOutcome>([
+    "notDeleted",
+    "partlyDeleted",
+    "failed",
+  ])("puts the folder back in the queue when the delete ends as %s", async (deleteOutcome) => {
+    const folder = {
+      id: "folder-1",
+      name: "Cats",
+      path: "/cats",
+    }
+
+    const { actions } = renderPopover({
+      currentFolderId: "folder-1",
+      deleteOutcome,
+      queuedFolders: [folder],
+    })
+
+    fireEvent.click(screen.getByText("Delete folder"))
+
+    // The folder is still on disk, so the queue must not lose it.
+    await waitFor(() => {
+      expect(
+        actions.addFoldersToQueue,
+      ).toHaveBeenCalledWith([folder])
+    })
   })
 
   test("offers no folder-delete action when the column has no folder loaded", () => {

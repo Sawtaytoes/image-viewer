@@ -15,6 +15,9 @@ import {
 } from "react"
 
 import type { ImageFile } from "../../types"
+import DeleteItemsContext from "../deleting/DeleteItemsContext"
+import withoutHiddenPaths from "../deleting/withoutHiddenPaths"
+import CountingFilesHint from "../fileBrowser/CountingFilesHint"
 import type { DateGroup } from "../fileBrowser/dateGroups"
 import groupEntriesByDate, {
   groupEntriesAwaitingDates,
@@ -24,6 +27,7 @@ import type { MultiSelectContextValue } from "../fileBrowser/MultiSelectContext"
 import MultiSelectContext from "../fileBrowser/MultiSelectContext"
 import SortOrderPicker from "../fileBrowser/SortOrderPicker"
 import sortDirectoryEntries from "../fileBrowser/sortDirectoryEntries"
+import useDirectoriesByFileCount from "../fileBrowser/useDirectoriesByFileCount"
 import useFolderListing, {
   type FolderListing,
 } from "../fileBrowser/useFolderListing"
@@ -178,12 +182,31 @@ const PaneGallery = ({
   const isNewEntry = (path: string) =>
     listing.addedPaths.has(path)
 
+  // Folders only: the column keeps its place in the images by index, so they
+  // must match the listing it holds.
+  const { hiddenPaths } = useContext(DeleteItemsContext)
+
+  const visibleDirectories = useMemo(
+    () =>
+      withoutHiddenPaths(listing.directories, hiddenPaths),
+    [hiddenPaths, listing.directories],
+  )
+
+  const {
+    directories: orderedDirectories,
+    isCountingFiles,
+  } = useDirectoriesByFileCount(visibleDirectories, {
+    isEnabled:
+      !isDrivesRoot &&
+      sortOrder === sortOrders.fileCountDesc,
+  })
+
   // At the all-drives root there is no folder to read — surface the connected
   // drives as tiles (exactly as `FileSystemProvider` does). Everywhere else, the
   // browsed folder's own listing.
   const directories = isDrivesRoot
     ? driveDirectories
-    : listing.directories
+    : orderedDirectories
   const imageFiles = isDrivesRoot
     ? NO_IMAGE_FILES
     : listing.imageFiles
@@ -399,6 +422,8 @@ const PaneGallery = ({
           <span className="min-w-0 flex-auto overflow-hidden font-semibold text-ellipsis whitespace-nowrap">
             {title}
           </span>
+
+          {isCountingFiles && <CountingFilesHint />}
 
           {/* Was a click-to-cycle `<button>` whose only statement of its own
               state was the word on its face — nothing announced "Name, 1 of 2",

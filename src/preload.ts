@@ -1148,10 +1148,11 @@ const api: Window["api"] = {
         )
       }
     },
-    restartToUpdate: (layout) =>
+    restartToUpdate: (layout, browsedFolderPath) =>
       ipcRenderer.invoke(
         "selfUpdate:restartToUpdate",
         layout,
+        browsedFolderPath,
       ),
   },
   // In fake mode the delete is virtual (mutates the in-memory tree, never the
@@ -1165,6 +1166,36 @@ const api: Window["api"] = {
   deleteItems: fakeFileSystem
     ? fakeFileSystem.deleteItems
     : diskDeleteItems,
+  onDeleteRunningChange: (callback) => {
+    let hasHeard = false
+
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      isRunning: boolean,
+    ) => {
+      hasHeard = true
+      callback(isRunning)
+    }
+
+    ipcRenderer.on("delete:runningChanged", listener)
+
+    void ipcRenderer
+      .invoke("delete:getIsRunning")
+      .then((isRunning: boolean) => {
+        // A change that arrived first is newer than this answer.
+        if (!hasHeard) {
+          callback(isRunning)
+        }
+      })
+
+    return () => {
+      hasHeard = true
+      ipcRenderer.removeListener(
+        "delete:runningChanged",
+        listener,
+      )
+    }
+  },
   findFirstImage: fakeFileSystem
     ? fakeFileSystem.findFirstImage
     : findFirstImage,

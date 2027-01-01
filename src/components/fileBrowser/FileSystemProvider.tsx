@@ -7,6 +7,13 @@ import {
   useMemo,
   useState,
 } from "react"
+import DeleteItemsContext from "../deleting/DeleteItemsContext"
+import withoutHiddenPaths from "../deleting/withoutHiddenPaths"
+import SettingsContext from "../settings/SettingsContext"
+import {
+  getFolderSortOrder,
+  sortOrders,
+} from "../settings/sortOrders"
 import WorkspaceContext from "../workspace/WorkspaceContext"
 // The drive list surfaced at the root (empty filePath), shared with the
 // in-viewer `PaneGallery` so both climb to the same all-drives view.
@@ -14,6 +21,7 @@ import driveDirectories from "./driveDirectories"
 import FileSystemContext, {
   type FileSystemContextValue,
 } from "./FileSystemContext"
+import useDirectoriesByFileCount from "./useDirectoriesByFileCount"
 import useFolderListing from "./useFolderListing"
 
 // All Node/Electron access goes through the preload bridge. See
@@ -87,10 +95,12 @@ const FileSystemProvider = ({
   // single-image overlay, which reads `FileSystemContext.imageFiles`).
   const { panes } = useContext(WorkspaceContext)
 
+  const { sortOrdersByFolder } = useContext(SettingsContext)
+
   const {
     addedPaths,
     directories: listedDirectories,
-    imageFiles,
+    imageFiles: listedImageFiles,
     isAwaitingDates,
     isLoading,
   } = useFolderListing(filePath, {
@@ -99,9 +109,36 @@ const FileSystemProvider = ({
     isWatchingForChanges: true,
   })
 
+  // What is being deleted is gone from the lists from the moment the user says
+  // "Yes", while the delete runs in the background.
+  const { hiddenPaths } = useContext(DeleteItemsContext)
+
+  const visibleDirectories = useMemo(
+    () =>
+      withoutHiddenPaths(listedDirectories, hiddenPaths),
+    [hiddenPaths, listedDirectories],
+  )
+
+  const imageFiles = useMemo(
+    () => withoutHiddenPaths(listedImageFiles, hiddenPaths),
+    [hiddenPaths, listedImageFiles],
+  )
+
+  // Never at the root: counting there would walk every whole drive.
+  const {
+    directories: orderedDirectories,
+    isCountingFiles,
+  } = useDirectoriesByFileCount(visibleDirectories, {
+    isEnabled:
+      Boolean(filePath) &&
+      getFolderSortOrder(sortOrdersByFolder, filePath) ===
+        sortOrders.fileCountDesc,
+    isPaused: panes.length > 0,
+  })
+
   // At the root there is no folder to list, so surface the drives instead.
   const directories = filePath
-    ? listedDirectories
+    ? orderedDirectories
     : driveDirectories
 
   const filePathProviderValue =
@@ -112,6 +149,7 @@ const FileSystemProvider = ({
         filePath,
         imageFiles,
         isAwaitingDates,
+        isCountingFiles,
         isLoading,
         isRootFilePath,
         navigateUpFolderTree,
@@ -123,6 +161,7 @@ const FileSystemProvider = ({
         filePath,
         imageFiles,
         isAwaitingDates,
+        isCountingFiles,
         isLoading,
         isRootFilePath,
         navigateUpFolderTree,

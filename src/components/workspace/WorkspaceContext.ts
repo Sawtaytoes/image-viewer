@@ -65,7 +65,10 @@ export interface WorkspaceContextValue {
   removePane: (paneId: string) => void
   // Save a one-shot restore snapshot of the current queue and layout, then
   // restart into the staged update.
-  restartToUpdate: () => Promise<boolean>
+  // `browsedFolderPath` is the folder the new version opens in.
+  restartToUpdate: (
+    browsedFolderPath: string,
+  ) => Promise<boolean>
   saveQueue: () => Promise<boolean>
   setActivePaneId: (paneId: string | null) => void
   setPaneIndex: (paneId: string, index: number) => void

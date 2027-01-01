@@ -757,30 +757,34 @@ const WorkspaceProvider = ({
     )
   }, [])
 
-  const restartToUpdate = useCallback(() => {
-    const selfUpdateApi = window.api.selfUpdate
+  const restartToUpdate = useCallback(
+    (browsedFolderPath: string) => {
+      const selfUpdateApi = window.api.selfUpdate
 
-    if (!selfUpdateApi) {
-      return Promise.resolve(false)
-    }
+      if (!selfUpdateApi) {
+        return Promise.resolve(false)
+      }
 
-    const currentWorkspace = workspaceRef.current
+      const currentWorkspace = workspaceRef.current
 
-    return Promise.all(
-      currentWorkspace.queuedFolders.map((folder) =>
-        Promise.resolve(
-          window.api.getFolderLastIndex(folder.path),
+      return Promise.all(
+        currentWorkspace.queuedFolders.map((folder) =>
+          Promise.resolve(
+            window.api.getFolderLastIndex(folder.path),
+          ),
         ),
-      ),
-    ).then((storedIndexes) =>
-      selfUpdateApi.restartToUpdate(
-        buildSavedQueueLayout(
-          currentWorkspace,
-          storedIndexes,
+      ).then((storedIndexes) =>
+        selfUpdateApi.restartToUpdate(
+          buildSavedQueueLayout(
+            currentWorkspace,
+            storedIndexes,
+          ),
+          browsedFolderPath,
         ),
-      ),
-    )
-  }, [])
+      )
+    },
+    [],
+  )
 
   // Replace the live queue with the saved slot. Main swaps `queuedFolders`,
   // puts the saved positions back in the shared "where I left off" store, and

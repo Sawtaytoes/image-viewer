@@ -1,7 +1,7 @@
 import { sortOrders } from "../settings/sortOrders"
 import compareNaturalStrings from "./compareNaturalStrings"
 
-// The two orderings, derived from the `sortOrders` value map rather than
+// The orderings, derived from the `sortOrders` value map rather than
 // re-declared here, so the settings module stays the single source of truth.
 export type SortOrder =
   (typeof sortOrders)[keyof typeof sortOrders]
@@ -42,6 +42,8 @@ const compareByName = (
   compareNaturalStrings(firstEntry.name, secondEntry.name)
 
 // Returns a new, sorted array (never mutates the input) for the given order.
+// `fileCountDesc` sorts by name here: the counts arrive later and only order
+// folders (see `useDirectoriesByFileCount`).
 // Generic over the entry so a caller gets its own richer shape back — the
 // date-grouped view sorts entries carrying a `kind` discriminant and needs it
 // to survive the round trip.

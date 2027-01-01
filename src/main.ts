@@ -1,7 +1,10 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { startSelfUpdate } from "@charcuterie/server/electron"
+import {
+  readInstalledVersions,
+  startSelfUpdate,
+} from "@charcuterie/server/electron"
 import {
   app,
   autoUpdater,
@@ -36,11 +39,13 @@ import {
   heicCanceledErrorName,
   isHeicDecodeReply,
 } from "./heicDecoding/heicDecodeQueue"
+import restartIntoInstalledUpdate from "./restartIntoInstalledUpdate"
 import normalizeSavedQueue from "./savedQueue"
 import type {
   QueuedFolder,
   SavedQueueLayout,
 } from "./types"
+import watchSelfUpdate from "./watchSelfUpdate"
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
@@ -163,7 +168,8 @@ const readDriveRoots = () =>
 
 // The file/folder path the app was launched with (e.g. "Open with" from
 // Explorer). When there's no real launch path — nothing passed, a CLI flag, or
-// the dev "." placeholder — fall back to the configured default directory.
+// the dev "." placeholder — open the folder that was open before an update
+// restart, or else the configured default directory.
 const getLaunchFilePath = () => {
   const launchArg = process.argv[1]
 
@@ -172,7 +178,9 @@ const getLaunchFilePath = () => {
     launchArg === "." ||
     launchArg.startsWith("--")
   ) {
-    return getDefaultDirectory()
+    return (
+      readUpdateRestoreFolderPath() || getDefaultDirectory()
+    )
   }
 
   return launchArg
@@ -578,6 +586,31 @@ ipcMain.handle("queue:clearSaved", () => {
 const updateRestoreFilePath = () =>
   path.join(app.getPath("userData"), "update-restore.json")
 
+// The folder the file browser showed when the update restart was asked for, or
+// an empty string. Only read here: `selfUpdate:consumeRestore` removes the file.
+function readUpdateRestoreFolderPath(): string {
+  try {
+    const { browsedFolderPath } = JSON.parse(
+      fs.readFileSync(updateRestoreFilePath(), "utf8"),
+    )
+
+    return typeof browsedFolderPath === "string"
+      ? browsedFolderPath
+      : ""
+  } catch {
+    // No restart is pending, or its file is unreadable.
+    return ""
+  }
+}
+
+// Another copy of the app installed the ready update, so Electron's own
+// `quitAndInstall` would refuse it.
+let isUpdateInstalledByAnotherCopy = false
+
+// `Update.exe` has started and the app is about to quit for it. A delete must
+// not begin now, and a second click must not start a second `Update.exe`.
+let isHandingOverToUpdate = false
+
 let readyUpdateVersion: string | null =
   isFakeFileSystem &&
   process.env.IMAGE_VIEWER_FAKE_UPDATE_VERSION
@@ -600,8 +633,18 @@ ipcMain.handle(
 
 ipcMain.handle(
   "selfUpdate:restartToUpdate",
-  (_event, layout: Partial<SavedQueueLayout> = {}) => {
-    if (!readyUpdateVersion) {
+  async (
+    _event,
+    layout: Partial<SavedQueueLayout> = {},
+    browsedFolderPath = "",
+  ) => {
+    // The restart ends every window, and with it a delete that any of them
+    // runs. Their buttons are off already; this covers a late click.
+    if (
+      !readyUpdateVersion ||
+      isHandingOverToUpdate ||
+      deleteJobAbortControllersById.size > 0
+    ) {
       return false
     }
 
@@ -613,12 +656,15 @@ ipcMain.handle(
     if (
       snapshot &&
       (snapshot.folders.length > 0 ||
-        snapshot.panes.length > 0)
+        snapshot.panes.length > 0 ||
+        browsedFolderPath)
     ) {
       try {
         writeJsonFileAtomically(
           updateRestoreFilePath(),
-          snapshot,
+          browsedFolderPath
+            ? { ...snapshot, browsedFolderPath }
+            : snapshot,
         )
       } catch {
         // Proceed with the update even if the restore snapshot could not be written.
@@ -632,10 +678,22 @@ ipcMain.handle(
     }
 
     try {
-      autoUpdater.quitAndInstall()
+      if (!isUpdateInstalledByAnotherCopy) {
+        autoUpdater.quitAndInstall()
+      } else {
+        isHandingOverToUpdate = true
+
+        if (!(await restartIntoInstalledUpdate())) {
+          throw new Error("Squirrel did not start.")
+        }
+
+        app.quit()
+      }
 
       return true
     } catch {
+      isHandingOverToUpdate = false
+
       try {
         fs.rmSync(updateRestoreFilePath(), { force: true })
       } catch {
@@ -985,6 +1043,21 @@ const deleteJobAbortControllersById = new Map<
   AbortController
 >()
 
+// "Restart to update" is off in every window while any of them deletes.
+const broadcastIsDeleteRunning = () => {
+  for (const browserWindow of BrowserWindow.getAllWindows()) {
+    browserWindow.webContents.send(
+      "delete:runningChanged",
+      deleteJobAbortControllersById.size > 0,
+    )
+  }
+}
+
+ipcMain.handle(
+  "delete:getIsRunning",
+  () => deleteJobAbortControllersById.size > 0,
+)
+
 ipcMain.handle(
   "delete:summarize",
   (_event, targets: unknown) =>
@@ -1000,12 +1073,18 @@ ipcMain.handle(
     event,
     { jobId, targets }: { jobId: string; targets: unknown },
   ) => {
+    if (isHandingOverToUpdate) {
+      throw new Error(
+        "Image Viewer is restarting to update. Nothing was deleted",
+      )
+    }
+
     const safeTargets = toSafeDeleteTargets(targets)
     const abortController = new AbortController()
     const sender = event.sender
 
     // A window that closes, reloads ([Ctrl][R]), or crashes mid-delete loses
-    // its dialog, so nothing could show progress or offer Stop any more. Its
+    // its title bar, so nothing could show progress or offer Stop any more. Its
     // delete stops after the current entry. A hash-route change is a
     // same-document navigation and keeps the page, so it does not stop it.
     const stopWhenWindowCloses = () => {
@@ -1024,6 +1103,7 @@ ipcMain.handle(
       jobId,
       abortController,
     )
+    broadcastIsDeleteRunning()
 
     sender.once("destroyed", stopWhenWindowCloses)
     sender.on("render-process-gone", stopWhenWindowCloses)
@@ -1046,6 +1126,7 @@ ipcMain.handle(
       })
     } finally {
       deleteJobAbortControllersById.delete(jobId)
+      broadcastIsDeleteRunning()
 
       if (!sender.isDestroyed()) {
         sender.removeListener(
@@ -1299,24 +1380,37 @@ app.whenReady().then(() => {
   // release and stages it for the next start, or for an in-app "Restart to
   // update" click. Elsewhere this fetches nothing; see
   // docs/decisions/2026-11-28-the-app-updates-itself-and-the-update-runs-from-the-next-start.md.
+  // `MakerSquirrel`'s `name` in forge.config.ts.
+  const squirrelPackageId = "image_viewer"
+
   const selfUpdate = startSelfUpdate({
     app,
     autoUpdater,
     owner: "Sawtaytoes",
     repo: "image-viewer",
-    // `MakerSquirrel`'s `name` in forge.config.ts.
-    squirrelPackageId: "image_viewer",
+    squirrelPackageId,
     tagPrefix: "v",
   })
 
-  autoUpdater.on("update-downloaded", () => {
-    const state = selfUpdate.getState()
+  watchSelfUpdate({
+    autoUpdater,
+    currentVersion: app.getVersion(),
+    getInstalledVersions: () =>
+      readInstalledVersions({
+        executableName: path.basename(process.execPath),
+        installDirectory: path.resolve(
+          path.dirname(process.execPath),
+          "..",
+        ),
+        packageId: squirrelPackageId,
+      }),
+    onReady: ({ isInstalledHere, version }) => {
+      isUpdateInstalledByAnotherCopy = !isInstalledHere
+      readyUpdateVersion = version
 
-    if (state.kind === "ready") {
-      readyUpdateVersion = state.version
-
-      broadcastUpdateReady(state.version)
-    }
+      broadcastUpdateReady(version)
+    },
+    selfUpdate,
   })
 })
 
