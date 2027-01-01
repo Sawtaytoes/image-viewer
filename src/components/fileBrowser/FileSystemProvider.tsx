@@ -7,6 +7,8 @@ import {
   useMemo,
   useState,
 } from "react"
+import DeleteItemsContext from "../deleting/DeleteItemsContext"
+import withoutHiddenPaths from "../deleting/withoutHiddenPaths"
 import SettingsContext from "../settings/SettingsContext"
 import {
   getFolderSortOrder,
@@ -98,7 +100,7 @@ const FileSystemProvider = ({
   const {
     addedPaths,
     directories: listedDirectories,
-    imageFiles,
+    imageFiles: listedImageFiles,
     isAwaitingDates,
     isLoading,
   } = useFolderListing(filePath, {
@@ -107,11 +109,26 @@ const FileSystemProvider = ({
     isWatchingForChanges: true,
   })
 
+  // What is being deleted is gone from the lists from the moment the user says
+  // "Yes", while the delete runs in the background.
+  const { hiddenPaths } = useContext(DeleteItemsContext)
+
+  const visibleDirectories = useMemo(
+    () =>
+      withoutHiddenPaths(listedDirectories, hiddenPaths),
+    [hiddenPaths, listedDirectories],
+  )
+
+  const imageFiles = useMemo(
+    () => withoutHiddenPaths(listedImageFiles, hiddenPaths),
+    [hiddenPaths, listedImageFiles],
+  )
+
   // Never at the root: counting there would walk every whole drive.
   const {
     directories: orderedDirectories,
     isCountingFiles,
-  } = useDirectoriesByFileCount(listedDirectories, {
+  } = useDirectoriesByFileCount(visibleDirectories, {
     isEnabled:
       Boolean(filePath) &&
       getFolderSortOrder(sortOrdersByFolder, filePath) ===

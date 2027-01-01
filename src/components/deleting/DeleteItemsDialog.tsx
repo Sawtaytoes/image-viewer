@@ -6,7 +6,10 @@ import useKeyboardControls from "../convenience/useKeyboardControls"
 import DeleteConfirmList from "./DeleteConfirmList"
 import DeleteProgressPanel from "./DeleteProgressPanel"
 import DeleteReportList from "./DeleteReportList"
-import type { DeleteDialogState } from "./deleteDialogState"
+import type {
+  DeleteJob,
+  DeleteQuestion,
+} from "./deleteItemsState"
 import {
   getConfirmHeading,
   getReportHeading,
@@ -16,13 +19,8 @@ import {
 // The two buttons of the question splay to opposite ends. That is the mis-tap
 // guard the delete-confirmation decision asks for in layout form
 // (`docs/decisions/2026-06-03-delete-needs-confirmation-and-guards-stray-delete-key.md`).
-// Stop sits where "No" was, at the far end from "Yes", so a second tap on
-// "Yes" never lands on it.
-const confirmFooterClassName =
+const splitFooterClassName =
   "flex w-full items-center justify-between gap-4"
-
-const stopFooterClassName =
-  "flex w-full items-center justify-start gap-4"
 
 const reportFooterClassName =
   "flex w-full items-center justify-end gap-4"
@@ -32,45 +30,47 @@ const reportFooterClassName =
 const isButtonFocused = () =>
   document.activeElement?.tagName === "BUTTON"
 
-// One dialog, three phases: the question (what will be removed, with counts
-// and size), the running delete (progress and Stop), and the report (what was
-// removed and how). See
-// `docs/decisions/2026-11-13-delete-shows-what-it-removes-with-progress-and-a-stop-button.md`.
+// One dialog for two things: the question (what will be removed, with counts
+// and size), and the details of one delete, which the title bar opens on
+// request (progress and Stop while it runs, then what was removed and how). A
+// running delete never holds the dialog open. See
+// `docs/decisions/2027-01-01-a-delete-runs-in-the-background.md`.
 const DeleteItemsDialog = ({
   getName,
-  onCloseReport,
+  job,
+  onCloseDetails,
   onConfirm,
   onDecline,
   onStop,
-  state,
+  question,
   trashName,
 }: {
   getName: (filePath: string) => string
-  onCloseReport: () => void
+  job: DeleteJob | null
+  onCloseDetails: () => void
   onConfirm: () => void
   onDecline: () => void
-  onStop: () => void
-  state: DeleteDialogState
+  onStop: (jobId: string) => void
+  question: DeleteQuestion | null
   trashName: string
 }) => {
   const confirmButtonRef = useRef<HTMLButtonElement>(null)
   const progressPanelRef = useRef<HTMLDivElement>(null)
   const doneButtonRef = useRef<HTMLButtonElement>(null)
 
-  // Each phase puts focus where Enter should act: "Yes" for the question,
-  // nothing clickable while the delete runs, "Done" for the report.
+  const isReportShown = Boolean(job?.result)
+
+  // Enter closes the report, also when the delete ends with its details open.
   useEffect(() => {
-    if (state.phase === "running") {
-      progressPanelRef.current?.focus()
-    } else if (state.phase === "finished") {
+    if (isReportShown) {
       doneButtonRef.current?.focus()
     }
-  }, [state.phase])
+  }, [isReportShown])
 
   // [Enter] answers yes and [Backspace] answers no, as the confirmation
   // decision asks; [Escape] and an outside press arrive through `onClose`.
   useKeyboardControls((event: KeyboardEvent) => {
-    if (state.phase === "confirming") {
+    if (question) {
       if (event.code === "Backspace") {
         onDecline()
       } else if (
@@ -80,15 +80,15 @@ const DeleteItemsDialog = ({
         onConfirm()
       }
     } else if (
-      state.phase === "finished" &&
+      job?.result &&
       event.code === "Enter" &&
       !isButtonFocused()
     ) {
-      onCloseReport()
+      onCloseDetails()
     }
   })
 
-  if (state.phase === "hidden") {
+  if (!question && !job) {
     return (
       <Dialog
         heading="Delete"
@@ -98,11 +98,11 @@ const DeleteItemsDialog = ({
     )
   }
 
-  if (state.phase === "confirming") {
+  if (question) {
     return (
       <Dialog
         footer={
-          <div className={confirmFooterClassName}>
+          <div className={splitFooterClassName}>
             <Button
               iconStart={
                 <X aria-hidden="true" className="size-5" />
@@ -130,27 +130,34 @@ const DeleteItemsDialog = ({
             </Button>
           </div>
         }
-        heading={getConfirmHeading(state.targets, getName)}
+        heading={getConfirmHeading(
+          question.targets,
+          getName,
+        )}
         initialFocus={confirmButtonRef}
         isVisible
         onClose={onDecline}
       >
         <DeleteConfirmList
           getName={getName}
-          summary={state.summary}
-          summaryErrorMessage={state.summaryErrorMessage}
-          targets={state.targets}
+          summary={question.summary}
+          summaryErrorMessage={question.summaryErrorMessage}
+          targets={question.targets}
           trashName={trashName}
         />
       </Dialog>
     )
   }
 
-  if (state.phase === "running") {
+  if (!job) {
+    return null
+  }
+
+  if (!job.result) {
     return (
       <Dialog
         footer={
-          <div className={stopFooterClassName}>
+          <div className={splitFooterClassName}>
             <Button
               iconStart={
                 <Square
@@ -159,27 +166,43 @@ const DeleteItemsDialog = ({
                 />
               }
               intent="danger"
-              isDisabled={state.isStopRequested}
-              onClick={onStop}
+              isDisabled={job.isStopRequested}
+              onClick={() => {
+                onStop(job.jobId)
+              }}
               size="lg"
             >
-              {state.isStopRequested ? "Stopping…" : "Stop"}
+              {job.isStopRequested ? "Stopping…" : "Stop"}
+            </Button>
+
+            <Button
+              iconStart={
+                <Check
+                  aria-hidden="true"
+                  className="size-5"
+                />
+              }
+              intent="accent"
+              onClick={onCloseDetails}
+              size="lg"
+            >
+              Hide
             </Button>
           </div>
         }
-        heading={getRunningHeading(state.targets, getName)}
-        // Escape or an outside press must not hide a delete that is still
-        // running; Stop is the way out.
-        isDismissable={false}
+        heading={getRunningHeading(job.targets, getName)}
+        // Neither button has focus at first, so an Enter cannot press Stop.
+        initialFocus={progressPanelRef}
         isVisible
-        onClose={onStop}
+        onClose={onCloseDetails}
       >
         <DeleteProgressPanel
           getName={getName}
-          isStopRequested={state.isStopRequested}
-          itemCount={state.targets.length}
+          isStarted={job.isStarted}
+          isStopRequested={job.isStopRequested}
+          itemCount={job.targets.length}
           panelRef={progressPanelRef}
-          progress={state.progress}
+          progress={job.progress}
           trashName={trashName}
         />
       </Dialog>
@@ -198,7 +221,7 @@ const DeleteItemsDialog = ({
               />
             }
             intent="accent"
-            onClick={onCloseReport}
+            onClick={onCloseDetails}
             ref={doneButtonRef}
             size="lg"
           >
@@ -206,12 +229,12 @@ const DeleteItemsDialog = ({
           </Button>
         </div>
       }
-      heading={getReportHeading(state.result)}
+      heading={getReportHeading(job.result)}
       isVisible
-      onClose={onCloseReport}
+      onClose={onCloseDetails}
     >
       <DeleteReportList
-        result={state.result}
+        result={job.result}
         trashName={trashName}
       />
     </Dialog>

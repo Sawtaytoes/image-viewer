@@ -1044,7 +1044,7 @@ ipcMain.handle(
     const sender = event.sender
 
     // A window that closes, reloads ([Ctrl][R]), or crashes mid-delete loses
-    // its dialog, so nothing could show progress or offer Stop any more. Its
+    // its title bar, so nothing could show progress or offer Stop any more. Its
     // delete stops after the current entry. A hash-route change is a
     // same-document navigation and keeps the page, so it does not stop it.
     const stopWhenWindowCloses = () => {

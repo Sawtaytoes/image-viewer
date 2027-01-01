@@ -177,6 +177,13 @@ export const describeItemPosition = (
 export const stopNote =
   "Stop halts the items that remain. It cannot bring back anything already deleted."
 
+export const waitingNote =
+  "Waiting for the delete before it to end."
+
+// Main stops a delete whose window is gone, because nothing could show it.
+export const backgroundNote =
+  "You can close this and keep using Image Viewer. Closing the Image Viewer window stops the delete."
+
 export const describeStopping = (
   progress: DeleteProgress | null,
   trashName: string,

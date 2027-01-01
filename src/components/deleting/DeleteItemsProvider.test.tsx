@@ -16,15 +16,18 @@ import {
 
 import type {
   DeleteJobResult,
+  DeleteOutcome,
   DeleteProgress,
   DeleteTarget,
 } from "../../deleting/deleteItems"
 import DeleteItemsContext from "./DeleteItemsContext"
 import DeleteItemsProvider from "./DeleteItemsProvider"
+import DeleteStatus from "./DeleteStatus"
 
 const originalDeleteItems = window.api.deleteItems
 
 afterEach(() => {
+  vi.useRealTimers()
   window.api.deleteItems = originalDeleteItems
 })
 
@@ -97,35 +100,79 @@ const installControlledDeleteItems = () => {
 
 // Stands in for a delete button anywhere in the app.
 const DeleteButton = ({
+  onConfirmed,
   onResult,
 }: {
+  onConfirmed: () => void
   onResult: (result: DeleteJobResult | null) => void
 }) => {
-  const { requestDelete } = useContext(DeleteItemsContext)
+  const {
+    hiddenPaths,
+    isDeleteDialogVisible,
+    requestDelete,
+  } = useContext(DeleteItemsContext)
 
   return (
-    <button
-      onClick={() => {
-        requestDelete(targets).then(onResult)
-      }}
-      type="button"
-    >
-      Delete Cats
-    </button>
+    <>
+      <button
+        onClick={() => {
+          requestDelete(targets, { onConfirmed }).then(
+            onResult,
+          )
+        }}
+        type="button"
+      >
+        Delete Cats
+      </button>
+      <p>
+        {`hidden: ${[...hiddenPaths].join()}; dialog: ${isDeleteDialogVisible}`}
+      </p>
+    </>
   )
 }
 
 const renderProvider = () => {
+  const onConfirmed = vi.fn()
   const onResult = vi.fn()
 
   render(
     <DeleteItemsProvider>
-      <DeleteButton onResult={onResult} />
+      <DeleteStatus />
+      <DeleteButton
+        onConfirmed={onConfirmed}
+        onResult={onResult}
+      />
     </DeleteItemsProvider>,
   )
 
-  return { onResult }
+  return { onConfirmed, onResult }
 }
+
+const answerYes = async () => {
+  fireEvent.click(screen.getByText("Delete Cats"))
+
+  await act(async () => {
+    fireEvent.click(screen.getByText("Yes"))
+  })
+}
+
+const createResult = (
+  outcome: DeleteOutcome,
+): DeleteJobResult => ({
+  isStopped: outcome === "partlyDeleted",
+  items: [
+    {
+      entriesRemoved: 124,
+      entriesTotal: 1208,
+      errorMessage: null,
+      filePath: "/photos/Cats",
+      isDirectory: true,
+      name: "Cats",
+      outcome,
+      trashErrorMessage: null,
+    },
+  ],
+})
 
 const removingProgress = (
   entriesDone: number,
@@ -174,26 +221,138 @@ describe("DeleteItemsProvider", () => {
     expect(start).not.toHaveBeenCalled()
   })
 
-  test("Yes shows progress, Stop halts the job, and the report says what happened", async () => {
-    const { finish, sendProgress, start, stop } =
+  test("Yes closes the dialog at once, and the delete goes on in the title bar", async () => {
+    const { finish, sendProgress, start } =
       installControlledDeleteItems()
+    const { onConfirmed, onResult } = renderProvider()
 
-    const { onResult } = renderProvider()
+    await answerYes()
 
-    fireEvent.click(screen.getByText("Delete Cats"))
-    fireEvent.click(screen.getByText("Yes"))
-
+    expect(
+      screen.queryByRole("dialog"),
+    ).not.toBeInTheDocument()
+    expect(onConfirmed).toHaveBeenCalledTimes(1)
     expect(start).toHaveBeenCalledWith(
       { jobId: expect.any(String), targets },
       expect.any(Function),
     )
+    // The folder is gone from the lists, and the keyboard is free again.
+    expect(
+      screen.getByText(
+        "hidden: /photos/Cats; dialog: false",
+      ),
+    ).toBeInTheDocument()
 
-    const jobId = start.mock.calls[0]?.[0].jobId
+    act(() => {
+      sendProgress(removingProgress(302))
+    })
 
+    expect(
+      screen.getByText("Deleting “Cats”"),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "0.25",
+    )
+    expect(onResult).not.toHaveBeenCalled()
+
+    vi.useFakeTimers()
+    await act(async () => {
+      finish(createResult("movedToTrash"))
+    })
+
+    expect(onResult).toHaveBeenCalledWith(
+      createResult("movedToTrash"),
+    )
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Deleted “Cats”",
+    )
+    expect(
+      screen.queryByRole("dialog"),
+    ).not.toBeInTheDocument()
+
+    // Good news clears itself, and the path is free for a new folder later.
+    act(() => {
+      vi.advanceTimersByTime(20_000)
+    })
+    expect(
+      screen.queryByText("Deleted “Cats”"),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText("hidden: ; dialog: false"),
+    ).toBeInTheDocument()
+  })
+
+  test("Stop in the title bar halts the delete, and its report stays until it is read", async () => {
+    const { finish, start, stop } =
+      installControlledDeleteItems()
+
+    renderProvider()
+    await answerYes()
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Stop deleting" }),
+    )
+    expect(stop).toHaveBeenCalledWith(
+      start.mock.calls[0]?.[0].jobId,
+    )
+    expect(
+      screen.getByRole("button", { name: "Stop deleting" }),
+    ).toBeDisabled()
+
+    vi.useFakeTimers()
+    await act(async () => {
+      finish(createResult("partlyDeleted"))
+    })
+    act(() => {
+      vi.advanceTimersByTime(60_000)
+    })
+    vi.useRealTimers()
+
+    // The folder is still there, so the lists show it again.
+    expect(
+      screen.getByText("hidden: ; dialog: false"),
+    ).toBeInTheDocument()
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Delete stopped: 0 of 1 item deleted",
+      }),
+    )
+    expect(
+      screen.getByText(
+        "Stopped partway: 124 of 1,208 files and folders were deleted permanently. The rest are still there.",
+      ),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText("Done"))
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("dialog"),
+      ).not.toBeInTheDocument()
+    })
+    expect(
+      screen.queryByRole("button", {
+        name: "Delete stopped: 0 of 1 item deleted",
+      }),
+    ).not.toBeInTheDocument()
+  })
+
+  test("the details show what is being removed, and hiding them does not stop the delete", async () => {
+    const { sendProgress, stop } =
+      installControlledDeleteItems()
+
+    renderProvider()
+    await answerYes()
     act(() => {
       sendProgress(removingProgress(120))
     })
 
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /Deleting “Cats”/,
+      }),
+    )
     expect(
       screen.getByText(
         "Deleting permanently: 120 of 1,208 files and folders removed.",
@@ -202,62 +361,45 @@ describe("DeleteItemsProvider", () => {
     expect(
       screen.getByText("Now: photo-120.jpg"),
     ).toBeInTheDocument()
-    expect(screen.getByRole("progressbar")).toHaveAttribute(
-      "aria-valuenow",
-      String(120 / 1208),
-    )
-    expect(
-      screen.getByText(
-        "Stop halts the items that remain. It cannot bring back anything already deleted.",
-      ),
-    ).toBeInTheDocument()
 
-    fireEvent.click(screen.getByText("Stop"))
-
-    expect(stop).toHaveBeenCalledWith(jobId)
-    expect(
-      screen.getByRole("button", { name: "Stopping…" }),
-    ).toBeDisabled()
-
-    const result: DeleteJobResult = {
-      isStopped: true,
-      items: [
-        {
-          entriesRemoved: 124,
-          entriesTotal: 1208,
-          errorMessage: null,
-          filePath: "/photos/Cats",
-          isDirectory: true,
-          name: "Cats",
-          outcome: "partlyDeleted",
-          trashErrorMessage: "no trash on this share",
-        },
-      ],
-    }
-
-    await act(async () => {
-      finish(result)
-    })
-
-    expect(onResult).toHaveBeenCalledWith(result)
-    expect(
-      screen.getByRole("dialog", {
-        name: "Delete stopped: 0 of 1 item deleted",
-      }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        "Stopped partway: 124 of 1,208 files and folders were deleted permanently. The rest are still there.",
-      ),
-    ).toBeInTheDocument()
-
-    fireEvent.click(screen.getByText("Done"))
-
+    fireEvent.click(screen.getByText("Hide"))
     await waitFor(() => {
       expect(
         screen.queryByRole("dialog"),
       ).not.toBeInTheDocument()
     })
+    expect(stop).not.toHaveBeenCalled()
+    expect(
+      screen.getByText("Deleting “Cats”"),
+    ).toBeInTheDocument()
+  })
+
+  test("deletes run one after another", async () => {
+    const { finish, start, stop } =
+      installControlledDeleteItems()
+    const { onResult } = renderProvider()
+
+    await answerYes()
+    await answerYes()
+    await answerYes()
+
+    expect(start).toHaveBeenCalledTimes(1)
+    expect(screen.getByText("+2 more")).toBeInTheDocument()
+
+    await act(async () => {
+      finish(createResult("failed"))
+    })
+
+    // The second one runs now, and the third still waits.
+    expect(start).toHaveBeenCalledTimes(2)
+    expect(screen.getByText("+1 more")).toBeInTheDocument()
+
+    await act(async () => {
+      finish(createResult("movedToTrash"))
+    })
+    expect(start).toHaveBeenCalledTimes(3)
+    expect(stop).not.toHaveBeenCalled()
+    expect(onResult).toHaveBeenCalledTimes(2)
   })
 
   test("a second request while the dialog is up resolves to null at once", async () => {
@@ -286,6 +428,11 @@ describe("DeleteItemsProvider", () => {
     fireEvent.click(screen.getByText("Delete Cats"))
     fireEvent.click(screen.getByText("Yes"))
 
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Could not delete “Cats”",
+      }),
+    )
     expect(
       await screen.findByText(
         "Could not delete: IPC failed.",

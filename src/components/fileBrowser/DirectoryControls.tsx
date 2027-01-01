@@ -8,7 +8,6 @@ import {
   useMemo,
 } from "react"
 
-import { isTargetRemoved } from "../../deleting/deleteItems"
 import DeleteItemsContext from "../deleting/DeleteItemsContext"
 import ArrowUpwardIcon from "../icons/ArrowUpwardIcon"
 import DeleteForeverIcon from "../icons/DeleteForeverIcon"
@@ -116,17 +115,14 @@ const DirectoryControls = () => {
 
   const { requestDelete } = useContext(DeleteItemsContext)
 
-  // Delete the folder this toolbar is showing, through the shared dialog. Only
-  // a folder that is fully gone sends the browser up a level: after a Stop,
-  // or a failure, the folder is still there, so the browser stays in it.
+  // Delete the folder this toolbar is showing, through the shared dialog. The
+  // browser goes up a level on "Yes", so nobody has to wait in a folder that is
+  // going away. If the delete stops or fails, the folder is back in that list,
+  // and the title bar says so.
   const deleteFolder = useCallback(() => {
-    requestDelete([{ filePath, isDirectory: true }]).then(
-      (result) => {
-        if (result && isTargetRemoved(result, filePath)) {
-          navigateUpFolderTree()
-        }
-      },
-    )
+    requestDelete([{ filePath, isDirectory: true }], {
+      onConfirmed: navigateUpFolderTree,
+    })
   }, [filePath, navigateUpFolderTree, requestDelete])
 
   return (

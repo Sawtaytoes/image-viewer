@@ -10,6 +10,8 @@ import type { CSSProperties } from "react"
 import { useCallback, useContext, useEffect } from "react"
 
 import { version as appVersion } from "../../../package.json"
+import DeleteJobsContext from "../deleting/DeleteJobsContext"
+import DeleteStatus from "../deleting/DeleteStatus"
 import FileSystemContext from "../fileBrowser/FileSystemContext"
 import FullscreenExitIcon from "../icons/FullscreenExitIcon"
 import FullscreenIcon from "../icons/FullscreenIcon"
@@ -157,6 +159,11 @@ const TitleBar = () => {
   // stale save without loading it first.
   const isDeleteSavedShown = hasSavedQueue
   const isUpdateReadyShown = Boolean(readyUpdateVersion)
+  // A restart would stop a delete partway.
+  const { jobs: deleteJobs } = useContext(DeleteJobsContext)
+  const isDeleteRunning = deleteJobs.some(
+    ({ result }) => result === null,
+  )
   const isAnyActionShown =
     isLoadShown ||
     isSaveForLaterShown ||
@@ -219,10 +226,18 @@ const TitleBar = () => {
         label={`Image Viewer ${appVersion}`}
         placement="bottom"
       >
-        <span className={appNameClassName}>
+        <span
+          // A phone-width window has room for the name or a delete, not both.
+          className={`${appNameClassName} ${
+            deleteJobs.length > 0 ? "max-sm:hidden" : ""
+          }`}
+        >
           Image Viewer
         </span>
       </Tooltip>
+
+      {/* First in the bar, so a narrow window cuts off something else. */}
+      <DeleteStatus />
 
       {isAnyActionShown && (
         <div className={separatorClassName} />
@@ -304,10 +319,15 @@ const TitleBar = () => {
 
       {isUpdateReadyShown && (
         <Tooltip
-          label={`Restart to update to ${readyUpdateVersion} and come back to this folder and queue`}
+          label={
+            isDeleteRunning
+              ? "You can restart to update when the delete ends"
+              : `Restart to update to ${readyUpdateVersion} and come back to this folder and queue`
+          }
         >
           <button
             className={buttonClassName}
+            disabled={isDeleteRunning}
             onClick={() => {
               restartToUpdate(filePath)
             }}

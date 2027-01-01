@@ -6,19 +6,33 @@ import {
   useRef,
 } from "react"
 
-import type {
-  DeleteJobResult,
-  DeleteTarget,
+import {
+  type DeleteJobResult,
+  type DeleteTarget,
+  isTargetRemoved,
 } from "../../deleting/deleteItems"
-import DeleteItemsContext from "./DeleteItemsContext"
+import DeleteItemsContext, {
+  type RequestDeleteOptions,
+} from "./DeleteItemsContext"
 import DeleteItemsDialog from "./DeleteItemsDialog"
+import DeleteJobsContext from "./DeleteJobsContext"
 import {
   createDeleteJobId,
   createUnansweredDeleteResult,
-  deleteDialogReducer,
-  hiddenDeleteDialogState,
-} from "./deleteDialogState"
+  createUntouchedDeleteResult,
+  deleteItemsReducer,
+  hasDeleteProblem,
+  initialDeleteItemsState,
+} from "./deleteItemsState"
 import { getTrashName } from "./deleteItemsText"
+
+// How long the title bar says a delete went well before it clears itself. A
+// delete with a problem stays until the user has seen it.
+const successShownMs = 5000
+
+// How long a removed path stays hidden after its delete. An open folder is read
+// again every three seconds (`useFolderListing`), and a slow drive needs longer.
+const listCatchUpMs = 15_000
 
 const toErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error)
@@ -26,53 +40,58 @@ const toErrorMessage = (error: unknown) =>
 const getName = (filePath: string) =>
   window.api.path.basename(filePath) || filePath
 
-// Owns the one delete dialog: the question with what will be removed, the
-// progress with its Stop button, and the report of what was removed and how.
-// It sits above every screen, so a delete keeps its dialog when the popover or
-// toolbar that started it goes away.
+interface PendingRequest extends RequestDeleteOptions {
+  resolve: (result: DeleteJobResult | null) => void
+}
+
+// Owns every delete: the question with what will be removed, the deletes
+// running in the background, and the details of any one of them. It sits above
+// every screen, so a delete goes on when the popover or toolbar that started it
+// goes away. `DeleteStatus` shows the deletes in the title bar.
 const DeleteItemsProvider = ({
   children,
 }: {
   children: ReactNode
 }) => {
   const [state, dispatch] = useReducer(
-    deleteDialogReducer,
-    hiddenDeleteDialogState,
+    deleteItemsReducer,
+    initialDeleteItemsState,
   )
 
-  // Whether a request owns the dialog, from the question until its report is
-  // closed. A ref, because `requestDelete` must answer a second request at
-  // once, before any re-render could tell it.
-  const isDialogTakenRef = useRef(false)
+  // The request whose question is open. A ref, because `requestDelete` must
+  // answer a second request at once, before any re-render could tell it.
+  const pendingRequestRef = useRef<PendingRequest | null>(
+    null,
+  )
 
-  const resolveRequestRef = useRef<
-    ((result: DeleteJobResult | null) => void) | null
-  >(null)
+  // Deletes run one after another: two at once on one network drive would only
+  // slow each other down. The ones still waiting can be called off here.
+  const lastJobRef = useRef(Promise.resolve())
 
-  const settleRequest = useCallback(
-    (result: DeleteJobResult | null) => {
-      resolveRequestRef.current?.(result)
-      resolveRequestRef.current = null
-    },
-    [],
+  const waitingJobsRef = useRef(
+    new Map<string, () => void>(),
   )
 
   const requestDelete = useCallback(
-    (targets: readonly DeleteTarget[]) => {
+    (
+      targets: readonly DeleteTarget[],
+      options: RequestDeleteOptions = {},
+    ) => {
       if (
-        isDialogTakenRef.current ||
+        pendingRequestRef.current ||
         targets.length === 0
       ) {
         return Promise.resolve(null)
       }
 
-      isDialogTakenRef.current = true
-
       return new Promise<DeleteJobResult | null>(
         (resolve) => {
-          resolveRequestRef.current = resolve
+          pendingRequestRef.current = {
+            ...options,
+            resolve,
+          }
 
-          dispatch({ targets, type: "opened" })
+          dispatch({ targets, type: "asked" })
 
           window.api.deleteItems
             .summarize(targets)
@@ -97,79 +116,153 @@ const DeleteItemsProvider = ({
   )
 
   const decline = useCallback(() => {
-    if (state.phase !== "confirming") {
-      return
-    }
+    dispatch({ type: "declined" })
+    pendingRequestRef.current?.resolve(null)
+    pendingRequestRef.current = null
+  }, [])
 
-    dispatch({ type: "closed" })
-    isDialogTakenRef.current = false
-    settleRequest(null)
-  }, [settleRequest, state.phase])
+  const targets = state.question?.targets
 
   const confirm = useCallback(() => {
-    if (state.phase !== "confirming") {
+    const request = pendingRequestRef.current
+
+    if (!targets || !request) {
       return
     }
 
-    const { targets } = state
+    pendingRequestRef.current = null
+
     const jobId = createDeleteJobId()
 
-    dispatch({ jobId, type: "started" })
+    const finish = (result: DeleteJobResult) => {
+      dispatch({ jobId, result, type: "finished" })
 
-    window.api.deleteItems
-      .start({ jobId, targets }, (progress) => {
-        dispatch({ jobId, progress, type: "progressed" })
-      })
-      .catch((error: unknown) =>
-        createUnansweredDeleteResult(
-          targets,
-          toErrorMessage(error),
-          getName,
-        ),
-      )
-      .then((result) => {
-        dispatch({ jobId, result, type: "finished" })
-        settleRequest(result)
-      })
-  }, [settleRequest, state])
+      if (!hasDeleteProblem(result)) {
+        window.setTimeout(() => {
+          dispatch({ jobId, type: "dismissed" })
+        }, successShownMs)
+      }
 
-  const stop = useCallback(() => {
-    if (state.phase !== "running") {
+      window.setTimeout(() => {
+        dispatch({
+          paths: targets
+            .map(({ filePath }) => filePath)
+            .filter((filePath) =>
+              isTargetRemoved(result, filePath),
+            ),
+          type: "listsCaughtUp",
+        })
+      }, listCatchUpMs)
+
+      request.resolve(result)
+    }
+
+    dispatch({ jobId, type: "confirmed" })
+    request.onConfirmed?.()
+
+    waitingJobsRef.current.set(jobId, () => {
+      finish(createUntouchedDeleteResult(targets, getName))
+    })
+
+    lastJobRef.current = lastJobRef.current.then(
+      async () => {
+        // Called off while it waited.
+        if (!waitingJobsRef.current.delete(jobId)) {
+          return
+        }
+
+        dispatch({ jobId, type: "started" })
+
+        try {
+          finish(
+            await window.api.deleteItems.start(
+              { jobId, targets },
+              (progress) => {
+                dispatch({
+                  jobId,
+                  progress,
+                  type: "progressed",
+                })
+              },
+            ),
+          )
+        } catch (error) {
+          finish(
+            createUnansweredDeleteResult(
+              targets,
+              toErrorMessage(error),
+              getName,
+            ),
+          )
+        }
+      },
+    )
+  }, [targets])
+
+  const stopJob = useCallback((jobId: string) => {
+    const callOff = waitingJobsRef.current.get(jobId)
+
+    if (callOff) {
+      waitingJobsRef.current.delete(jobId)
+      callOff()
+
       return
     }
 
-    dispatch({ type: "stopRequested" })
-    window.api.deleteItems.stop(state.jobId)
-  }, [state])
+    dispatch({ jobId, type: "stopRequested" })
+    window.api.deleteItems.stop(jobId)
+  }, [])
 
-  const closeReport = useCallback(() => {
-    if (state.phase !== "finished") {
-      return
-    }
+  const openJobDetails = useCallback((jobId: string) => {
+    dispatch({ jobId, type: "detailsOpened" })
+  }, [])
 
-    dispatch({ type: "closed" })
-    isDialogTakenRef.current = false
-  }, [state.phase])
+  const closeDetails = useCallback(() => {
+    dispatch({ type: "detailsClosed" })
+  }, [])
 
-  const contextValue = useMemo(
+  const dismissJob = useCallback((jobId: string) => {
+    dispatch({ jobId, type: "dismissed" })
+  }, [])
+
+  const { detailsJobId, hiddenPaths, jobs, question } =
+    state
+
+  const isDeleteDialogVisible =
+    question !== null || detailsJobId !== null
+
+  const itemsContextValue = useMemo(
     () => ({
-      isDeleteDialogVisible: state.phase !== "hidden",
+      hiddenPaths,
+      isDeleteDialogVisible,
       requestDelete,
     }),
-    [requestDelete, state.phase],
+    [hiddenPaths, isDeleteDialogVisible, requestDelete],
+  )
+
+  const jobsContextValue = useMemo(
+    () => ({ dismissJob, jobs, openJobDetails, stopJob }),
+    [dismissJob, jobs, openJobDetails, stopJob],
   )
 
   return (
-    <DeleteItemsContext.Provider value={contextValue}>
-      {children}
+    <DeleteItemsContext.Provider value={itemsContextValue}>
+      <DeleteJobsContext.Provider value={jobsContextValue}>
+        {children}
+      </DeleteJobsContext.Provider>
 
       <DeleteItemsDialog
         getName={getName}
-        onCloseReport={closeReport}
+        job={
+          jobs.find(
+            ({ jobId }) => jobId === detailsJobId,
+          ) ?? null
+        }
+        onCloseDetails={closeDetails}
         onConfirm={confirm}
         onDecline={decline}
-        onStop={stop}
-        state={state}
+        onStop={stopJob}
+        question={question}
         trashName={getTrashName(window.api.platform)}
       />
     </DeleteItemsContext.Provider>

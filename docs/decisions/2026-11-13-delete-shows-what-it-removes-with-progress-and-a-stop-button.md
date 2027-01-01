@@ -4,7 +4,7 @@
 - **Date:** 2026-11-13
 - **Type:** Behavior
 - **Supersedes:** —
-- **Superseded by:** —
+- **Superseded by:** [2027-01-01 — A delete runs in the background](2027-01-01-a-delete-runs-in-the-background.md) (only where the progress and report show; the question, the fallback, and Stop are unchanged)
 - **Deciders:** Kevin (owner) + agent
 - **Source:** owner correction to a code audit finding, in chat, 2026-11-13
 

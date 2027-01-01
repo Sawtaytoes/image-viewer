@@ -106,6 +106,7 @@ describe("useViewerKeyboard", () => {
           DeleteItemsContext.Provider,
           {
             value: {
+              hiddenPaths: new Set<string>(),
               isDeleteDialogVisible: true,
               requestDelete: () => Promise.resolve(null),
             },

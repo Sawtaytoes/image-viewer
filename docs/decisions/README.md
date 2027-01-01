@@ -196,3 +196,7 @@ to apply here); everything else is sourced from Image Viewer's own chats, commit
 ### 2027-01-01 — Updates
 
 - [Every copy offers the update, and returns to its folder](2027-01-01-every-copy-offers-the-update-and-returns-to-its-folder.md) ← **a copy that did not download the update gets no Electron event, so `watchSelfUpdate` reads the state; its restart goes through `Update.exe`**
+
+### 2027-01-01 — Delete in the background
+
+- [A delete runs in the background](2027-01-01-a-delete-runs-in-the-background.md) ← **only the question holds the app; the title bar shows progress and Stop, and `requestDelete`'s promise must never move the user**

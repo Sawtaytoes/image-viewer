@@ -32,7 +32,10 @@ test("folders sort by most files once they are counted, and show before that", a
 
   const tiles = page.locator("button[data-tap-surface]")
 
-  await expect(tiles.first()).toBeVisible()
+  // The dev server compiles the app on its first page load.
+  await expect(tiles.first()).toBeVisible({
+    timeout: 30_000,
+  })
   await holdCounts(page)
   await page
     .getByRole("button", { name: "Go up a directory" })

@@ -2,21 +2,24 @@ import { ProgressBar } from "@charcuterie/ui"
 import type { Ref } from "react"
 
 import type { DeleteProgress } from "../../deleting/deleteItems"
-import { getDeleteProgressValue } from "./deleteDialogState"
+import { getDeleteProgressValue } from "./deleteItemsState"
 import {
+  backgroundNote,
   describeItemPosition,
   describeProgress,
   describeStopping,
   stopNote,
+  waitingNote,
 } from "./deleteItemsText"
 
 // The running delete: which item, how far, the entry being removed now, and
 // what Stop can and cannot do.
 //
-// It takes focus while the delete runs (`tabIndex={-1}`), so an Enter that is
-// still held from the question can never land on the Stop button.
+// It takes focus when it opens (`tabIndex={-1}`), so an Enter never lands on
+// the Stop button.
 const DeleteProgressPanel = ({
   getName,
+  isStarted,
   isStopRequested,
   itemCount,
   panelRef,
@@ -24,6 +27,7 @@ const DeleteProgressPanel = ({
   trashName,
 }: {
   getName: (filePath: string) => string
+  isStarted: boolean
   isStopRequested: boolean
   itemCount: number
   panelRef: Ref<HTMLDivElement>
@@ -56,7 +60,9 @@ const DeleteProgressPanel = ({
       />
 
       <p className="text-content-primary text-md">
-        {describeProgress(progress, trashName)}
+        {isStarted
+          ? describeProgress(progress, trashName)
+          : waitingNote}
       </p>
 
       {progress?.phase === "removing" &&
@@ -73,6 +79,10 @@ const DeleteProgressPanel = ({
         {isStopRequested
           ? describeStopping(progress, trashName)
           : stopNote}
+      </p>
+
+      <p className="text-content-secondary text-sm">
+        {backgroundNote}
       </p>
     </div>
   )

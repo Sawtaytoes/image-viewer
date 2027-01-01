@@ -102,8 +102,11 @@ const FileBrowser = () => {
 
   // The delete dialog lives in `DeleteItemsProvider`. While it is up, its keys
   // belong to it, so this browser's keyboard stands down.
-  const { isDeleteDialogVisible, requestDelete } =
-    useContext(DeleteItemsContext)
+  const {
+    hiddenPaths,
+    isDeleteDialogVisible,
+    requestDelete,
+  } = useContext(DeleteItemsContext)
 
   const [isMultiSelectMode, setIsMultiSelectMode] =
     useState(false)
@@ -294,7 +297,10 @@ const FileBrowser = () => {
       ...localDirectoryMatches,
       ...subfolderResults,
     ]) {
-      if (seenPaths.has(directory.path)) {
+      if (
+        seenPaths.has(directory.path) ||
+        hiddenPaths.has(directory.path)
+      ) {
         continue
       }
 
@@ -306,6 +312,7 @@ const FileBrowser = () => {
     return merged
   }, [
     directories,
+    hiddenPaths,
     isSearching,
     localDirectoryMatches,
     subfolderResults,
@@ -455,32 +462,30 @@ const FileBrowser = () => {
     selectedFolderPaths,
   ])
 
-  // Every delete from this browser goes through the shared dialog, which
-  // asks, shows progress, and reports. Once the delete ends, whatever it
-  // removed, the selection is cleared and the listing is read again, while the
-  // report is still up.
+  // Every delete from this browser goes through the shared dialog, which asks,
+  // and then runs in the background. The lists leave the targets out from the
+  // answer on, and this folder's own watch picks up the result, so nothing here
+  // waits for the delete or moves the user when it ends.
   const deleteTargets = useCallback(
     (targets: readonly DeleteTarget[]) => {
-      requestDelete(targets).then((result) => {
-        if (!result) {
-          return
-        }
+      requestDelete(targets, {
+        onConfirmed: () => {
+          clearMultiSelect()
 
-        clearMultiSelect()
-
-        setFilePath("")
-
-        Promise.resolve().then(() => {
-          setFilePath(filePath)
-        })
+          // Search results are not watched, so drop the targets for good.
+          setSubfolderResults((previous) =>
+            previous.filter(
+              ({ path }) =>
+                !targets.some(
+                  ({ filePath: targetPath }) =>
+                    targetPath === path,
+                ),
+            ),
+          )
+        },
       })
     },
-    [
-      clearMultiSelect,
-      filePath,
-      requestDelete,
-      setFilePath,
-    ],
+    [clearMultiSelect, requestDelete],
   )
 
   const openSelectedItemDeleteModal = useCallback(() => {

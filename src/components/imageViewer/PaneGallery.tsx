@@ -15,6 +15,8 @@ import {
 } from "react"
 
 import type { ImageFile } from "../../types"
+import DeleteItemsContext from "../deleting/DeleteItemsContext"
+import withoutHiddenPaths from "../deleting/withoutHiddenPaths"
 import CountingFilesHint from "../fileBrowser/CountingFilesHint"
 import type { DateGroup } from "../fileBrowser/dateGroups"
 import groupEntriesByDate, {
@@ -180,10 +182,20 @@ const PaneGallery = ({
   const isNewEntry = (path: string) =>
     listing.addedPaths.has(path)
 
+  // Folders only: the column keeps its place in the images by index, so they
+  // must match the listing it holds.
+  const { hiddenPaths } = useContext(DeleteItemsContext)
+
+  const visibleDirectories = useMemo(
+    () =>
+      withoutHiddenPaths(listing.directories, hiddenPaths),
+    [hiddenPaths, listing.directories],
+  )
+
   const {
     directories: orderedDirectories,
     isCountingFiles,
-  } = useDirectoriesByFileCount(listing.directories, {
+  } = useDirectoriesByFileCount(visibleDirectories, {
     isEnabled:
       !isDrivesRoot &&
       sortOrder === sortOrders.fileCountDesc,
