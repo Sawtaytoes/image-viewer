@@ -41,6 +41,7 @@ import {
 } from "../settings/sortOrders"
 import FolderTabStrip from "../workspace/FolderTabStrip"
 import WorkspaceContext from "../workspace/WorkspaceContext"
+import CountingFilesHint from "./CountingFilesHint"
 import DateGroupedGrid, {
   type DateGroupedEntry,
 } from "./DateGroupedGrid"
@@ -140,6 +141,7 @@ const FileBrowser = () => {
     filePath,
     imageFiles,
     isAwaitingDates,
+    isCountingFiles,
     isLoading,
     navigateUpFolderTree,
     setFilePath,
@@ -848,6 +850,10 @@ const FileBrowser = () => {
               value={searchQuery}
             />
           </Field>
+
+          {!isSearching && isCountingFiles && (
+            <CountingFilesHint />
+          )}
 
           {isSearching && isSearchPending && (
             // Inline "still walking the tree" hint — the instant current-

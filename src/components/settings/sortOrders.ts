@@ -1,9 +1,14 @@
-// The two orderings the gallery + viewer offer. `name` is the long-standing
+// The orderings the gallery + viewer offer. `name` is the long-standing
 // natural-name sort (the default); `modifiedDesc` sorts newest-first by the
-// file's modified time and unlocks the Windows-style date grouping. Kept as a
+// file's modified time and unlocks the Windows-style date grouping;
+// `fileCountDesc` puts the folders holding the most images first and leaves the
+// images by name (see `useDirectoriesByFileCount`). Kept as a
 // tiny standalone module so both the settings provider and the file-browser
 // hooks can import the values without a circular dependency.
-export type SortOrder = "modifiedDesc" | "name"
+export type SortOrder =
+  | "fileCountDesc"
+  | "modifiedDesc"
+  | "name"
 
 // `folderPath → sortOrder`, holding ONLY the folders that differ from the
 // default — see `sortOrdersByFolderStorageKey` below. A missing key therefore
@@ -16,6 +21,7 @@ export type SortOrdersByFolder = Record<string, SortOrder>
 // Call sites like the sort-toggle label map depend on that.
 const sortOrders: { readonly [Order in SortOrder]: Order } =
   {
+    fileCountDesc: "fileCountDesc",
     modifiedDesc: "modifiedDesc",
     name: "name",
   }
@@ -35,15 +41,16 @@ const sortOrdersByFolderStorageKey =
 // guard itself rather than a cast at the call site.
 const isSortOrder = (value: string): value is SortOrder =>
   value === sortOrders.name ||
-  value === sortOrders.modifiedDesc
+  value === sortOrders.modifiedDesc ||
+  value === sortOrders.fileCountDesc
 
-// The two orders as `@charcuterie/ui` `Listbox` options — one array, so the
+// The orders as `@charcuterie/ui` `Listbox` options — one array, so the
 // file browser's picker and the in-pane gallery's are literally the same
 // control with the same labels rather than two `Record<SortOrder, string>` maps
 // that have to be kept in step by hand.
 //
 // `value` keeps its `SortOrder` literal type (`ListboxItem.value` is a
-// `string`, and `SortOrder` is assignable to it), so adding a third order to
+// `string`, and `SortOrder` is assignable to it), so adding another order to
 // the union and forgetting this array is a type error at the annotation.
 //
 // `readonly`, which `ListboxProps` accepts (`options: readonly ListboxItem[]`)
@@ -57,6 +64,7 @@ const sortOrderOptions: readonly {
 }[] = [
   { label: "Name", value: "name" },
   { label: "Newest", value: "modifiedDesc" },
+  { label: "Most files", value: "fileCountDesc" },
 ]
 
 // The order for a folder, falling back to the default when it has none stored

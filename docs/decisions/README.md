@@ -188,3 +188,7 @@ to apply here); everything else is sourced from Image Viewer's own chats, commit
 
 - [A folder shows before its dates are read](2026-12-28-a-folder-shows-before-its-dates-are-read.md) ← **names show first, dates, thumbnails, and counts follow, and a closed folder's reads stop**
 - [A queue saved while a folder sorts keeps the image](2026-12-28-a-queue-saved-while-a-folder-sorts-keeps-the-image.md) ← **a column waiting for its folder's list is saved with its image path, and its unsorted index never becomes the folder's resume point**
+
+### 2027-01-01 — Sort order
+
+- [Folders sort by most files, after they show](2027-01-01-folders-sort-by-most-files-after-they-show.md) ← **"Most files" orders folders by the count on each tile; they show by name until every folder is counted, then sort once**

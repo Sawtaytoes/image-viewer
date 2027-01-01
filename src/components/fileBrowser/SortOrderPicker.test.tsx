@@ -25,7 +25,7 @@ describe("SortOrderPicker", () => {
     expect(trigger).toHaveTextContent("Newest")
   })
 
-  test("keeps the listbox closed until the trigger opens it, then lists both orders", () => {
+  test("keeps the listbox closed until the trigger opens it, then lists every order", () => {
     render(
       <SortOrderPicker onChange={vi.fn()} value="name" />,
     )
@@ -45,6 +45,9 @@ describe("SortOrderPicker", () => {
     ).toBeInTheDocument()
     expect(
       screen.getByRole("option", { name: "Newest" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("option", { name: "Most files" }),
     ).toBeInTheDocument()
   })
 

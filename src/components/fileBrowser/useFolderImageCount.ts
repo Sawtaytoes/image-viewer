@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react"
 
+import { rememberFolderImageCount } from "./useDirectoriesByFileCount"
+
 // How many images a folder holds (at any depth), found lazily once its tile is
 // in view (via `isEnabled`) so off-screen tiles never pay for the walk. Null
 // until the count resolves, so a "0" badge never flashes before the real number.
@@ -28,6 +30,8 @@ const useFolderImageCount = (
       .then((value) => {
         if (!isCancelled) {
           setCount(value)
+
+          rememberFolderImageCount(folderPath, value)
         }
       })
       .catch(() => {
