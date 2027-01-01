@@ -141,6 +141,11 @@ declare global {
       // Count what a delete would remove, run it with progress, and stop it.
       // See `src/deleting/deleteItems.ts`.
       deleteItems: DeleteItemsApi
+      // Tells whether any window of this app is deleting something: once at
+      // the start, and then on every change. Returns the unsubscribe.
+      onDeleteRunningChange: (
+        callback: (isRunning: boolean) => void,
+      ) => () => void
       // The first image anywhere under `folderPath` (breadth-first), or null
       // when the folder holds no images at any depth — i.e. isn't a gallery.
       // Doubles as a folder's thumbnail source. `isStillNeeded` is asked before

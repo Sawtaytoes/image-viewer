@@ -1,7 +1,10 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { startSelfUpdate } from "@charcuterie/server/electron"
+import {
+  readInstalledVersions,
+  startSelfUpdate,
+} from "@charcuterie/server/electron"
 import {
   app,
   autoUpdater,
@@ -631,7 +634,12 @@ ipcMain.handle(
     layout: Partial<SavedQueueLayout> = {},
     browsedFolderPath = "",
   ) => {
-    if (!readyUpdateVersion) {
+    // The restart ends every window, and with it a delete that any of them
+    // runs. Their buttons are off already; this covers a late click.
+    if (
+      !readyUpdateVersion ||
+      deleteJobAbortControllersById.size > 0
+    ) {
       return false
     }
 
@@ -1024,6 +1032,21 @@ const deleteJobAbortControllersById = new Map<
   AbortController
 >()
 
+// "Restart to update" is off in every window while any of them deletes.
+const broadcastIsDeleteRunning = () => {
+  for (const browserWindow of BrowserWindow.getAllWindows()) {
+    browserWindow.webContents.send(
+      "delete:runningChanged",
+      deleteJobAbortControllersById.size > 0,
+    )
+  }
+}
+
+ipcMain.handle(
+  "delete:getIsRunning",
+  () => deleteJobAbortControllersById.size > 0,
+)
+
 ipcMain.handle(
   "delete:summarize",
   (_event, targets: unknown) =>
@@ -1063,6 +1086,7 @@ ipcMain.handle(
       jobId,
       abortController,
     )
+    broadcastIsDeleteRunning()
 
     sender.once("destroyed", stopWhenWindowCloses)
     sender.on("render-process-gone", stopWhenWindowCloses)
@@ -1085,6 +1109,7 @@ ipcMain.handle(
       })
     } finally {
       deleteJobAbortControllersById.delete(jobId)
+      broadcastIsDeleteRunning()
 
       if (!sender.isDestroyed()) {
         sender.removeListener(
@@ -1338,18 +1363,30 @@ app.whenReady().then(() => {
   // release and stages it for the next start, or for an in-app "Restart to
   // update" click. Elsewhere this fetches nothing; see
   // docs/decisions/2026-11-28-the-app-updates-itself-and-the-update-runs-from-the-next-start.md.
+  // `MakerSquirrel`'s `name` in forge.config.ts.
+  const squirrelPackageId = "image_viewer"
+
   const selfUpdate = startSelfUpdate({
     app,
     autoUpdater,
     owner: "Sawtaytoes",
     repo: "image-viewer",
-    // `MakerSquirrel`'s `name` in forge.config.ts.
-    squirrelPackageId: "image_viewer",
+    squirrelPackageId,
     tagPrefix: "v",
   })
 
   watchSelfUpdate({
     autoUpdater,
+    currentVersion: app.getVersion(),
+    getInstalledVersions: () =>
+      readInstalledVersions({
+        executableName: path.basename(process.execPath),
+        installDirectory: path.resolve(
+          path.dirname(process.execPath),
+          "..",
+        ),
+        packageId: squirrelPackageId,
+      }),
     onReady: ({ isInstalledHere, version }) => {
       isUpdateInstalledByAnotherCopy = !isInstalledHere
       readyUpdateVersion = version

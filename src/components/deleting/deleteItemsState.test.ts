@@ -180,10 +180,36 @@ describe("deleteItemsReducer", () => {
     expect([...finished.hiddenPaths]).toEqual(["/Cats"])
     expect(
       reduce(finished, {
-        paths: ["/Cats"],
+        jobId: "job-1",
         type: "listsCaughtUp",
       }).hiddenPaths.size,
     ).toBe(0)
+  })
+
+  test("a job that ends shows only its own paths, not one another job still deletes", () => {
+    const twice = reduce(
+      running,
+      { targets, type: "asked" },
+      { jobId: "job-2", type: "confirmed" },
+    )
+
+    expect([
+      ...reduce(twice, {
+        jobId: "job-2",
+        result: createResult({
+          "/Cats": "notDeleted",
+          "/Dogs": "notDeleted",
+        }),
+        type: "finished",
+      }).hiddenPaths,
+    ]).toEqual(["/Cats", "/Dogs"])
+
+    expect([
+      ...reduce(twice, {
+        jobId: "job-1",
+        type: "listsCaughtUp",
+      }).hiddenPaths,
+    ]).toEqual(["/Cats", "/Dogs"])
   })
 
   test("closing the details keeps a running delete, and ends a report", () => {

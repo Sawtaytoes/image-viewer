@@ -22,7 +22,7 @@ The title bar shows the delete: its name, its progress, and a Stop button. Press
 details. A delete that went well clears itself after five seconds. One that was stopped or
 failed stays there until the user reads or dismisses it, and its items come back to the lists.
 
-Deletes run one after another.
+Deletes run one after another. The details list the ones that wait, each with its own Stop.
 
 ## What was rejected ("no, that's wrong")
 
@@ -39,7 +39,11 @@ The owner does not want to watch or wait for a delete, and still wants to be abl
 - `requestDelete(targets, { onConfirmed })`: do what the user should see right away in
   `onConfirmed`. Its promise can resolve minutes later, when the user is in another folder, so
   never navigate or change the view from it.
-- Every list of folders leaves out `hiddenPaths` (`withoutHiddenPaths`).
+- Every list of folders leaves out `hiddenPaths` and what is inside them, in any Windows spelling
+  (`withoutHiddenPaths`). Each job hides its own paths, so one that ends cannot show what another
+  still deletes.
+- A list that nothing watches, such as search results, drops a path only after it was removed.
+  What a Stop or a failure left on disk must show again.
 - Progress is in `DeleteJobsContext`, apart from `DeleteItemsContext`, so it does not re-render
   every list several times a second.
 - Main still stops a delete when its window closes or reloads, because its Stop button is gone.

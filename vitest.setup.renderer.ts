@@ -33,6 +33,7 @@ const api: Window["api"] = {
   countFolderImages: () => Promise.resolve(0),
   createNewWindow: () => {},
   deleteFilePath: () => Promise.resolve(true),
+  onDeleteRunningChange: () => () => {},
   deleteItems: {
     start: ({ targets }) =>
       Promise.resolve({

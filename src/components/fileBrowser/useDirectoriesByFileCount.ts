@@ -61,6 +61,11 @@ const useDirectoriesByFileCount = (
     ReadonlyMap<string, FolderCount>
   >(() => new Map(countsByFolderPath))
 
+  // The folders of the last pass that ended, counted or not. They are in order,
+  // and stay so when a folder is added to them or removed.
+  const [passedFolderPaths, setPassedFolderPaths] =
+    useState<ReadonlySet<string>>(() => new Set())
+
   const [isCounting, setIsCounting] = useState(false)
 
   useEffect(() => {
@@ -120,6 +125,10 @@ const useDirectoriesByFileCount = (
       if (!isCancelled) {
         setFolderCounts(new Map(countsByFolderPath))
 
+        setPassedFolderPaths(
+          new Set(directories.map(({ path }) => path)),
+        )
+
         setIsCounting(false)
       }
     })
@@ -132,7 +141,15 @@ const useDirectoriesByFileCount = (
   return {
     directories: useMemo(
       () =>
-        isEnabled
+        // Some counts are often known before the first pass, from the badges on
+        // screen. An order from only those would change again at its end.
+        isEnabled &&
+        (directories.some(({ path }) =>
+          passedFolderPaths.has(path),
+        ) ||
+          directories.every(({ path }) =>
+            folderCounts.has(path),
+          ))
           ? // The sort is stable, so folders with equal counts stay by name.
             directories
               .slice()
@@ -144,7 +161,12 @@ const useDirectoriesByFileCount = (
                     -1),
               )
           : directories,
-      [directories, folderCounts, isEnabled],
+      [
+        directories,
+        folderCounts,
+        isEnabled,
+        passedFolderPaths,
+      ],
     ),
     isCountingFiles: isEnabled && isCounting,
   }

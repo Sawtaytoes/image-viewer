@@ -12,7 +12,9 @@ import {
 } from "vitest"
 
 import type { ImageFile } from "../../types"
-import useDirectoriesByFileCount from "./useDirectoriesByFileCount"
+import useDirectoriesByFileCount, {
+  rememberFolderImageCount,
+} from "./useDirectoriesByFileCount"
 
 const originalCountFolderImages =
   window.api.countFolderImages
@@ -111,6 +113,71 @@ describe("useDirectoriesByFileCount", () => {
       countOrder,
     )
     expect(result.current.isCountingFiles).toBe(false)
+  })
+
+  test("keeps the name order while only some folders have a count from their badge", async () => {
+    const walks = holdCounts()
+    const directories = getDirectories("badges")
+
+    rememberFolderImageCount("/badges/delta", 40)
+
+    const { result } = renderHook(() =>
+      useDirectoriesByFileCount(directories, {
+        isEnabled: true,
+      }),
+    )
+
+    for (const index of [0, 1, 2]) {
+      expect(getNames(result.current.directories)).toEqual(
+        nameOrder,
+      )
+
+      await act(async () => {
+        walks[index].finish()
+      })
+    }
+
+    expect(getNames(result.current.directories)).toEqual(
+      countOrder,
+    )
+  })
+
+  test("keeps the order when a folder appears, with the new one last until it is counted", async () => {
+    const walks = holdCounts()
+    const allDirectories = getDirectories("added")
+
+    const { rerender, result } = renderHook(
+      ({ directories }) =>
+        useDirectoriesByFileCount(directories, {
+          isEnabled: true,
+        }),
+      {
+        initialProps: {
+          directories: allDirectories.slice(0, 3),
+        },
+      },
+    )
+
+    for (const index of [0, 1, 2]) {
+      await act(async () => {
+        walks[index].finish()
+      })
+    }
+
+    rerender({ directories: allDirectories })
+    expect(getNames(result.current.directories)).toEqual([
+      "bravo",
+      "alpha",
+      "charlie",
+      "delta",
+    ])
+
+    await act(async () => {
+      walks[3].finish()
+    })
+    expect(getNames(result.current.directories)).toEqual(
+      countOrder,
+    )
   })
 
   test("stops while paused, drops the cut-off counts, and counts only the rest on return", async () => {

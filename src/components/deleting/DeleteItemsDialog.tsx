@@ -15,6 +15,7 @@ import {
   getReportHeading,
   getRunningHeading,
 } from "./deleteItemsText"
+import WaitingDeletesList from "./WaitingDeletesList"
 
 // The two buttons of the question splay to opposite ends. That is the mis-tap
 // guard the delete-confirmation decision asks for in layout form
@@ -44,6 +45,7 @@ const DeleteItemsDialog = ({
   onStop,
   question,
   trashName,
+  waitingJobs,
 }: {
   getName: (filePath: string) => string
   job: DeleteJob | null
@@ -53,6 +55,7 @@ const DeleteItemsDialog = ({
   onStop: (jobId: string) => void
   question: DeleteQuestion | null
   trashName: string
+  waitingJobs: readonly DeleteJob[]
 }) => {
   const confirmButtonRef = useRef<HTMLButtonElement>(null)
   const progressPanelRef = useRef<HTMLDivElement>(null)
@@ -205,6 +208,14 @@ const DeleteItemsDialog = ({
           progress={job.progress}
           trashName={trashName}
         />
+
+        {waitingJobs.length > 0 && (
+          <WaitingDeletesList
+            getName={getName}
+            jobs={waitingJobs}
+            onStop={onStop}
+          />
+        )}
       </Dialog>
     )
   }

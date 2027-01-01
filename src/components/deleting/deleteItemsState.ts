@@ -32,8 +32,12 @@ export interface DeleteItemsState {
   // The delete whose details the dialog shows.
   detailsJobId: string | null
   // Paths being deleted, or deleted a moment ago: lists leave them out, so a
-  // folder is gone for the user as soon as the answer is "Yes".
+  // folder is gone for the user as soon as the answer is "Yes". Always every
+  // path in `hiddenPathsByJobId`.
   hiddenPaths: ReadonlySet<string>
+  // By job, so a delete that ends shows only its own paths again, and not one
+  // that another delete still works on.
+  hiddenPathsByJobId: ReadonlyMap<string, readonly string[]>
   // Oldest first.
   jobs: readonly DeleteJob[]
   question: DeleteQuestion | null
@@ -65,8 +69,9 @@ export type DeleteItemsAction =
       result: DeleteJobResult
       type: "finished"
     }
-  // Every list has read its folder again, so nothing needs hiding any more.
-  | { paths: readonly string[]; type: "listsCaughtUp" }
+  // Every list has read its folder again since this job ended, so what it
+  // removed needs no hiding any more.
+  | { jobId: string; type: "listsCaughtUp" }
   | { jobId: string; type: "detailsOpened" }
   | { type: "detailsClosed" }
   | { jobId: string; type: "dismissed" }
@@ -74,6 +79,7 @@ export type DeleteItemsAction =
 export const initialDeleteItemsState: DeleteItemsState = {
   detailsJobId: null,
   hiddenPaths: new Set(),
+  hiddenPathsByJobId: new Map(),
   jobs: [],
   question: null,
 }
@@ -103,17 +109,32 @@ const updateJob = (
       }
     : state
 
-const withoutPaths = (
-  hiddenPaths: ReadonlySet<string>,
+// What one job hides from now on.
+const hideJobPaths = (
+  state: DeleteItemsState,
+  jobId: string,
   paths: readonly string[],
-): ReadonlySet<string> =>
-  paths.some((path) => hiddenPaths.has(path))
-    ? new Set(
-        [...hiddenPaths].filter(
-          (path) => !paths.includes(path),
-        ),
-      )
-    : hiddenPaths
+): Pick<
+  DeleteItemsState,
+  "hiddenPaths" | "hiddenPathsByJobId"
+> => {
+  const hiddenPathsByJobId = new Map(
+    state.hiddenPathsByJobId,
+  )
+
+  if (paths.length > 0) {
+    hiddenPathsByJobId.set(jobId, paths)
+  } else {
+    hiddenPathsByJobId.delete(jobId)
+  }
+
+  return {
+    hiddenPaths: new Set(
+      [...hiddenPathsByJobId.values()].flat(),
+    ),
+    hiddenPathsByJobId,
+  }
+}
 
 export const deleteItemsReducer = (
   state: DeleteItemsState,
@@ -161,12 +182,13 @@ export const deleteItemsReducer = (
       return state.question
         ? {
             ...state,
-            hiddenPaths: new Set([
-              ...state.hiddenPaths,
-              ...state.question.targets.map(
+            ...hideJobPaths(
+              state,
+              action.jobId,
+              state.question.targets.map(
                 ({ filePath }) => filePath,
               ),
-            ]),
+            ),
             jobs: [
               ...state.jobs,
               {
@@ -208,16 +230,13 @@ export const deleteItemsReducer = (
         ? state
         : {
             ...nextState,
-            hiddenPaths: withoutPaths(
-              state.hiddenPaths,
+            ...hideJobPaths(
+              state,
+              action.jobId,
               action.result.items
                 .map(({ filePath }) => filePath)
-                .filter(
-                  (filePath) =>
-                    !isTargetRemoved(
-                      action.result,
-                      filePath,
-                    ),
+                .filter((filePath) =>
+                  isTargetRemoved(action.result, filePath),
                 ),
             ),
           }
@@ -226,10 +245,7 @@ export const deleteItemsReducer = (
     case "listsCaughtUp":
       return {
         ...state,
-        hiddenPaths: withoutPaths(
-          state.hiddenPaths,
-          action.paths,
-        ),
+        ...hideJobPaths(state, action.jobId, []),
       }
 
     case "detailsOpened":

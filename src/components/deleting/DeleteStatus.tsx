@@ -24,8 +24,10 @@ import {
 const getName = (filePath: string) =>
   window.api.path.basename(filePath) || filePath
 
+// The minimum keeps Stop clear of the buttons after it when a narrow window has
+// more of them than fit.
 const statusClassName =
-  "[-webkit-app-region:no-drag] flex min-w-0 max-w-[320px] flex-initial items-center gap-1"
+  "[-webkit-app-region:no-drag] flex min-w-32 max-w-[320px] flex-initial items-center gap-1"
 
 const detailsButtonClassName =
   "flex min-w-0 flex-auto cursor-pointer items-center gap-2 rounded-[5px] border-0 bg-transparent px-2 py-[5px] text-sm text-content-primary hover:bg-intent-neutral-surface-hover"

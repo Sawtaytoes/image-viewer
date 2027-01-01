@@ -649,6 +649,74 @@ describe("selfUpdate one-shot restore", () => {
       folders: [],
     })
   })
+
+  test("does not restart while another window deletes, and tells every window about the delete", async () => {
+    vi.stubEnv("IMAGE_VIEWER_FAKE_FS", "1")
+    vi.stubEnv("IMAGE_VIEWER_FAKE_UPDATE_VERSION", "9.9.9")
+
+    electron.handlers.clear()
+    vi.resetModules()
+    await import("./main")
+
+    const otherWindow = new FakeWebContents(2)
+
+    electron.windows.push({
+      isDestroyed: () => false,
+      webContents: otherWindow,
+    })
+
+    let finishTrash = () => {}
+
+    electron.trashItem.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishTrash = resolve
+        }),
+    )
+
+    const layout = {
+      activePaneIndex: null,
+      lastIndexByPath: {},
+      panes: [],
+    }
+
+    const deletion = invoke("delete:start", {
+      jobId: "job-1",
+      targets: [
+        {
+          filePath: writeFile("one.jpg"),
+          isDirectory: false,
+        },
+      ],
+    })
+
+    await vi.waitFor(() => {
+      expect(electron.trashItem).toHaveBeenCalled()
+    })
+
+    await expect(
+      invoke("delete:getIsRunning"),
+    ).resolves.toBe(true)
+    await expect(
+      invoke("selfUpdate:restartToUpdate", layout, ""),
+    ).resolves.toBe(false)
+    expect(electron.quitAndInstall).not.toHaveBeenCalled()
+
+    finishTrash()
+    await deletion
+
+    expect(
+      otherWindow.send.mock.calls.filter(
+        ([channel]) => channel === "delete:runningChanged",
+      ),
+    ).toEqual([
+      ["delete:runningChanged", true],
+      ["delete:runningChanged", false],
+    ])
+    await expect(
+      invoke("selfUpdate:restartToUpdate", layout, ""),
+    ).resolves.toBe(true)
+  })
 })
 
 describe("delete:summarize", () => {

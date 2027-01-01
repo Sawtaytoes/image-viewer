@@ -9,14 +9,21 @@ import { describe, expect, test, vi } from "vitest"
 
 import restartIntoInstalledUpdate from "./restartIntoInstalledUpdate"
 
-const createSpawn = (eventName: "error" | "spawn") => {
+const createSpawn = (
+  ...eventNames: ("error" | "exit" | "spawn")[]
+) => {
   const updater = Object.assign(new EventEmitter(), {
     unref: vi.fn(),
   })
 
   const spawnProcess = vi.fn(() => {
     queueMicrotask(() => {
-      updater.emit(eventName, new Error("ENOENT"))
+      for (const eventName of eventNames) {
+        updater.emit(
+          eventName,
+          eventName === "error" ? new Error("ENOENT") : 1,
+        )
+      }
     })
 
     return updater as unknown as ChildProcess
@@ -41,6 +48,7 @@ describe("restartIntoInstalledUpdate", () => {
     await expect(
       restartIntoInstalledUpdate({
         executablePath,
+        settleMs: 1,
         spawnProcess,
       }),
     ).resolves.toBe(true)
@@ -51,6 +59,18 @@ describe("restartIntoInstalledUpdate", () => {
       expect.objectContaining({ detached: true }),
     )
     expect(updater.unref).toHaveBeenCalled()
+  })
+
+  test("resolves to false when Squirrel ends at once, because it found nothing to start", async () => {
+    const { spawnProcess } = createSpawn("spawn", "exit")
+
+    await expect(
+      restartIntoInstalledUpdate({
+        executablePath,
+        settleMs: 1,
+        spawnProcess,
+      }),
+    ).resolves.toBe(false)
   })
 
   test("resolves to false when Squirrel cannot start, so the app stays open", async () => {

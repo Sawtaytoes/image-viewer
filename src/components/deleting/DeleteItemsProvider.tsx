@@ -6,10 +6,9 @@ import {
   useRef,
 } from "react"
 
-import {
-  type DeleteJobResult,
-  type DeleteTarget,
-  isTargetRemoved,
+import type {
+  DeleteJobResult,
+  DeleteTarget,
 } from "../../deleting/deleteItems"
 import DeleteItemsContext, {
   type RequestDeleteOptions,
@@ -144,14 +143,7 @@ const DeleteItemsProvider = ({
       }
 
       window.setTimeout(() => {
-        dispatch({
-          paths: targets
-            .map(({ filePath }) => filePath)
-            .filter((filePath) =>
-              isTargetRemoved(result, filePath),
-            ),
-          type: "listsCaughtUp",
-        })
+        dispatch({ jobId, type: "listsCaughtUp" })
       }, listCatchUpMs)
 
       request.resolve(result)
@@ -263,6 +255,14 @@ const DeleteItemsProvider = ({
         onDecline={decline}
         onStop={stopJob}
         question={question}
+        // The deletes still waiting for their turn. The title bar has room for
+        // one delete, so these are listed, and stopped, here.
+        waitingJobs={jobs.filter(
+          ({ isStarted, jobId, result }) =>
+            !isStarted &&
+            result === null &&
+            jobId !== detailsJobId,
+        )}
         trashName={getTrashName(window.api.platform)}
       />
     </DeleteItemsContext.Provider>

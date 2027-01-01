@@ -7,7 +7,12 @@ import {
   X,
 } from "lucide-react"
 import type { CSSProperties } from "react"
-import { useCallback, useContext, useEffect } from "react"
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react"
 
 import { version as appVersion } from "../../../package.json"
 import DeleteJobsContext from "../deleting/DeleteJobsContext"
@@ -159,11 +164,23 @@ const TitleBar = () => {
   // stale save without loading it first.
   const isDeleteSavedShown = hasSavedQueue
   const isUpdateReadyShown = Boolean(readyUpdateVersion)
-  // A restart would stop a delete partway.
+  // A restart would stop a delete partway, in this window or another one.
   const { jobs: deleteJobs } = useContext(DeleteJobsContext)
-  const isDeleteRunning = deleteJobs.some(
-    ({ result }) => result === null,
+
+  const [isAnyWindowDeleting, setIsAnyWindowDeleting] =
+    useState(false)
+
+  useEffect(
+    () =>
+      window.api.onDeleteRunningChange(
+        setIsAnyWindowDeleting,
+      ),
+    [],
   )
+
+  const isDeleteRunning =
+    isAnyWindowDeleting ||
+    deleteJobs.some(({ result }) => result === null)
   const isAnyActionShown =
     isLoadShown ||
     isSaveForLaterShown ||

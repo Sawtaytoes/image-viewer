@@ -11,7 +11,7 @@
 ## Context
 
 The owner was still on 2.18.2 four days after 2.18.3 fixed slow folders, and got 2.19.1 only
-by closing and opening the app. He asked for a way to update "on the fly without a restart".
+by closing and opening the app. The owner asked for a way to update "on the fly without a restart".
 
 "Restart to update" appeared only in the copy of Image Viewer that downloaded the update.
 Each launch is its own process, and a copy that found the update already installed never showed
@@ -38,10 +38,14 @@ An update nobody is told about does not reach the owner.
 
 ## How to honor it
 
-- `watchSelfUpdate` listens for `update-downloaded` and also reads the updater's state on a
-  timer, because the other copies get no event.
+- `watchSelfUpdate` listens for `update-downloaded`, and also reads the installed versions from
+  disk every 30 seconds, because the other copies get no event and their updater looks again only
+  every four hours.
 - `restartIntoInstalledUpdate` runs the same `Update.exe --processStartAndWait` command that
-  Electron's `quitAndInstall` runs. The app quits only after that command starts.
+  Electron's `quitAndInstall` runs. The app quits only if that command is still running after two
+  seconds. One that found no version to start ends at once.
+- Main refuses the restart while any window deletes, and tells every window, so the button is off
+  in all of them (`onDeleteRunningChange`).
 - The folder is `browsedFolderPath` in `update-restore.json`. A file or folder the app was
   started with wins over it.
 

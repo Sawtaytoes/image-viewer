@@ -20,7 +20,10 @@ import {
   useState,
 } from "react"
 
-import type { DeleteTarget } from "../../deleting/deleteItems"
+import {
+  type DeleteTarget,
+  isTargetRemoved,
+} from "../../deleting/deleteItems"
 import type {
   FolderMatch,
   ImageFile as ImageFileEntry,
@@ -29,6 +32,9 @@ import FullScreenContext from "../convenience/FullScreenContext"
 import isTapSurfaceEvent from "../convenience/tapSurfaces"
 import useKeyboardControls from "../convenience/useKeyboardControls"
 import DeleteItemsContext from "../deleting/DeleteItemsContext"
+import withoutHiddenPaths, {
+  createIsPathWithin,
+} from "../deleting/withoutHiddenPaths"
 import CloseIcon from "../icons/CloseIcon"
 import DeleteForeverIcon from "../icons/DeleteForeverIcon"
 import PlayArrowIcon from "../icons/PlayArrowIcon"
@@ -297,10 +303,7 @@ const FileBrowser = () => {
       ...localDirectoryMatches,
       ...subfolderResults,
     ]) {
-      if (
-        seenPaths.has(directory.path) ||
-        hiddenPaths.has(directory.path)
-      ) {
+      if (seenPaths.has(directory.path)) {
         continue
       }
 
@@ -309,7 +312,7 @@ const FileBrowser = () => {
       merged.push(directory)
     }
 
-    return merged
+    return withoutHiddenPaths(merged, hiddenPaths)
   }, [
     directories,
     hiddenPaths,
@@ -469,20 +472,27 @@ const FileBrowser = () => {
   const deleteTargets = useCallback(
     (targets: readonly DeleteTarget[]) => {
       requestDelete(targets, {
-        onConfirmed: () => {
-          clearMultiSelect()
+        onConfirmed: clearMultiSelect,
+      }).then((result) => {
+        if (!result) {
+          return
+        }
 
-          // Search results are not watched, so drop the targets for good.
-          setSubfolderResults((previous) =>
-            previous.filter(
-              ({ path }) =>
-                !targets.some(
-                  ({ filePath: targetPath }) =>
-                    targetPath === path,
-                ),
+        // Search results are not watched, so drop what was removed for good.
+        // What a Stop or a failure left on disk shows again.
+        const getIsRemoved = createIsPathWithin(
+          targets
+            .map(({ filePath: targetPath }) => targetPath)
+            .filter((targetPath) =>
+              isTargetRemoved(result, targetPath),
             ),
-          )
-        },
+        )
+
+        setSubfolderResults((previous) =>
+          previous.filter(
+            ({ path }) => !getIsRemoved(path),
+          ),
+        )
       })
     },
     [clearMultiSelect, requestDelete],

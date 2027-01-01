@@ -785,6 +785,40 @@ describe("readImageData", () => {
   })
 })
 
+describe("onDeleteRunningChange", () => {
+  test("answers at the start, follows changes, and ignores an answer older than a change", async () => {
+    electron.invoke.mockResolvedValue(true)
+
+    const callback = vi.fn()
+    const unsubscribe = api.onDeleteRunningChange(callback)
+
+    await vi.waitFor(() => {
+      expect(callback).toHaveBeenCalledWith(true)
+    })
+
+    unsubscribe()
+    ipcRendererEvents.emit(
+      "delete:runningChanged",
+      {},
+      false,
+    )
+    expect(callback).toHaveBeenCalledTimes(1)
+
+    const lateCallback = vi.fn()
+
+    api.onDeleteRunningChange(lateCallback)
+    ipcRendererEvents.emit(
+      "delete:runningChanged",
+      {},
+      false,
+    )
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(lateCallback.mock.calls).toEqual([[false]])
+  })
+})
+
 describe("deleteItems", () => {
   test("passes on progress for its own job only, and stops listening when the job ends", async () => {
     let finishJob: (value: unknown) => void = () => {}

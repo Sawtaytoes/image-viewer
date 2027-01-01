@@ -632,6 +632,8 @@ export const installBrowserApi = (): void => {
           return saved
         }),
     },
+    // One page, so its own title bar already knows.
+    onDeleteRunningChange: () => () => {},
     selfUpdate: {
       consumeRestore: () => Promise.resolve(null),
       getReadyVersion: () => Promise.resolve(null),

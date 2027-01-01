@@ -402,6 +402,42 @@ describe("DeleteItemsProvider", () => {
     expect(onResult).toHaveBeenCalledTimes(2)
   })
 
+  test("the details list the deletes that wait, and each can be stopped there", async () => {
+    const { start, stop } = installControlledDeleteItems()
+    const { onResult } = renderProvider()
+
+    await answerYes()
+    await answerYes()
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /Deleting “Cats”/,
+      }),
+    )
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Do not delete “Cats”",
+        }),
+      )
+    })
+
+    expect(
+      screen.queryByText("Next"),
+    ).not.toBeInTheDocument()
+    expect(onResult).toHaveBeenCalledWith(
+      expect.objectContaining({ isStopped: true }),
+    )
+    // The running one goes on, and its folder stays hidden.
+    expect(stop).not.toHaveBeenCalled()
+    expect(start).toHaveBeenCalledTimes(1)
+    expect(
+      screen.getByText(
+        "hidden: /photos/Cats; dialog: true",
+      ),
+    ).toBeInTheDocument()
+  })
+
   test("a second request while the dialog is up resolves to null at once", async () => {
     installControlledDeleteItems()
 

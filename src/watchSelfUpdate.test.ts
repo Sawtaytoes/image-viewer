@@ -18,9 +18,12 @@ const startWatching = () => {
   const onReady = vi.fn()
 
   let state: SelfUpdateState = { kind: "idle" }
+  let installedVersions = ["9.9.8"]
 
   watchSelfUpdate({
     autoUpdater,
+    currentVersion: "9.9.8",
+    getInstalledVersions: () => installedVersions,
     onReady,
     pollIntervalMs: 1000,
     selfUpdate: { getState: () => state },
@@ -29,6 +32,9 @@ const startWatching = () => {
   return {
     autoUpdater,
     onReady,
+    setInstalledVersions: (nextVersions: string[]) => {
+      installedVersions = nextVersions
+    },
     setState: (nextState: SelfUpdateState) => {
       state = nextState
     },
@@ -58,7 +64,44 @@ describe("watchSelfUpdate", () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  test("reports an update another copy installed, which sends no event", () => {
+  test("reports an update another copy installed at its next look, hours before the updater checks again", () => {
+    const { onReady, setInstalledVersions } =
+      startWatching()
+
+    vi.advanceTimersByTime(3000)
+    expect(onReady).not.toHaveBeenCalled()
+
+    setInstalledVersions(["9.9.8", "9.9.10", "9.9.9"])
+    vi.advanceTimersByTime(1000)
+
+    expect(onReady.mock.calls).toEqual([
+      [{ isInstalledHere: false, version: "9.9.10" }],
+    ])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  test("waits for its own event while this copy installs the update", () => {
+    const {
+      autoUpdater,
+      onReady,
+      setInstalledVersions,
+      setState,
+    } = startWatching()
+
+    setState({ kind: "installing", version: "9.9.9" })
+    setInstalledVersions(["9.9.8", "9.9.9"])
+    vi.advanceTimersByTime(3000)
+    expect(onReady).not.toHaveBeenCalled()
+
+    setState({ kind: "ready", version: "9.9.9" })
+    autoUpdater.emit("update-downloaded")
+
+    expect(onReady.mock.calls).toEqual([
+      [{ isInstalledHere: true, version: "9.9.9" }],
+    ])
+  })
+
+  test("reports an update its own updater found installed already", () => {
     const { onReady, setState } = startWatching()
 
     vi.advanceTimersByTime(3000)
